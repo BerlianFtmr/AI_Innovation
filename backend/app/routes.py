@@ -544,11 +544,30 @@ def decide_payment(order_no: str, body: PaymentDecisionBody):
     - `sudah_masuk` → payments.status="paid" + paid_via="manual" + paid_at,
       bot kirim konfirmasi "segera diproduksi".
     - `belum_masuk` → status tetap pending, bot minta cek ulang.
+    - Order yang sudah LUNAS (gateway/manual) → 409 tanpa efek samping:
+      tidak ada pesan ulang, timeline tidak bertambah (UI menyembunyikan
+      tombol ini untuk order lunas; guard di sini sebagai source of truth).
     """
     col = get_collection("orders")
     doc = col.find_one({"order_no": order_no})
     if not doc:
         raise HTTPException(404, "Order tidak ditemukan")
+
+    # Guard: pembayaran sudah lunas (jalur utama gateway ATAU override manual)
+    # = terminal. Tanpa ini, klik [Sudah Masuk] berulang menimpa paid_via,
+    # menambah timeline, dan mengirim ulang pesan konfirmasi ke pelanggan
+    # (bug nyata dilaporkan owner, 6 Des 2026). Override manual hanya berlaku
+    # saat payments masih pending.
+    pay = _normalize_payment(doc.get("payments"))
+    if pay.get("status") == "paid":
+        via = "payment link (QRIS)" if pay.get("paid_via") == "link" else "konfirmasi manual"
+        raise HTTPException(
+            409,
+            detail=(
+                f"Pembayaran {order_no} sudah LUNAS via {via} — "
+                "override manual tidak diperlukan (bukti: halaman nota)."
+            ),
+        )
 
     now = datetime.utcnow()
     if body.decision == "sudah_masuk":
