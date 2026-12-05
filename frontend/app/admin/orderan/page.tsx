@@ -4,11 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import OrderCard from "@/components/order/OrderCard";
-import Modal from "@/components/ui/Modal";
-import StatusBadge from "@/components/ui/StatusBadge";
+import OrderDetailModal from "@/components/order/OrderDetailModal";
+import RejectModal from "@/components/order/RejectModal";
 import { ORDERS } from "@/lib/mock/data";
 import type { Order, OrderStatus } from "@/lib/types";
-import { formatRupiah, formatTanggal } from "@/lib/format";
 
 type Tab = "semua" | OrderStatus;
 
@@ -28,7 +27,6 @@ export default function OrderanPage() {
 
   const [detail, setDetail] = useState<Order | null>(null);
   const [rejecting, setRejecting] = useState<Order | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,20 +56,13 @@ export default function OrderanPage() {
 
   /* ---------- Aksi ---------- */
   const acc = (id: string) => {
-    patch(id, { status: "accepted", paymentStatus: "unconfirmed" });
+    patch(id, { status: "accepted", paymentStatus: "unconfirmed", isSeen: true });
     setToast(`${id} disetujui — nota PDF + QRIS lunas dikirim ke pelanggan via bot.`);
   };
 
-  const openReject = (order: Order) => {
-    setRejecting(order);
-    setRejectReason("");
-  };
-
-  const confirmReject = () => {
-    if (!rejecting || !rejectReason.trim()) return;
-    patch(rejecting.id, { status: "rejected", rejectReason: rejectReason.trim() });
-    setToast(`Bot mengirim alasan penolakan ${rejecting.id} + tawaran revisi ke pelanggan.`);
-    setRejecting(null);
+  const reject = (order: Order, reason: string) => {
+    patch(order.id, { status: "rejected", rejectReason: reason, isSeen: true });
+    setToast(`Bot mengirim alasan penolakan ${order.id} + tawaran revisi ke pelanggan.`);
   };
 
   const sudahMasuk = (id: string) => {
@@ -139,7 +130,7 @@ export default function OrderanPage() {
             key={o.id}
             order={o}
             onAcc={acc}
-            onReject={openReject}
+            onReject={(o) => setRejecting(o)}
             onDetail={setDetail}
             onSudahMasuk={sudahMasuk}
             onBelumMasuk={belumMasuk}
@@ -153,134 +144,24 @@ export default function OrderanPage() {
         )}
       </div>
 
-      {/* Modal alasan REJECT */}
-      <Modal
-        open={rejecting !== null}
-        title={`Tolak ${rejecting?.id ?? ""}`}
-        onClose={() => setRejecting(null)}
-      >
-        <p className="text-xs text-ink-muted">
-          Alasan akan dikirim otomatis oleh bot ke {rejecting?.customerName} beserta tawaran
-          revisi pesanan.
-        </p>
-        <textarea
-          value={rejectReason}
-          onChange={(e) => setRejectReason(e.target.value)}
-          rows={4}
-          placeholder="Contoh: Jumlah di bawah minimum order (12 pcs)."
-          className="mt-3 w-full rounded-[10px] border border-line-strong bg-surface-warm p-3 text-xs text-ink outline-none focus:border-maroon"
-        />
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setRejecting(null)}
-            className="h-[38px] rounded-[10px] border border-line-strong bg-surface px-4 text-xs font-semibold text-ink-secondary hover:bg-canvas"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            onClick={confirmReject}
-            disabled={!rejectReason.trim()}
-            className="h-[38px] rounded-[10px] bg-danger px-4 text-xs font-semibold text-white hover:bg-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Tolak Pesanan
-          </button>
-        </div>
-      </Modal>
-
-      {/* Modal detail pesanan */}
-      <Modal
-        open={detail !== null}
-        title={`Detail ${detail?.id ?? ""}`}
+      {/* Modal detail pesanan (dipakai bersama dengan Pesanan Masuk) */}
+      <OrderDetailModal
+        order={detail}
         onClose={() => setDetail(null)}
-        width="max-w-lg"
-      >
-        {detail && (
-          <div className="flex flex-col gap-4 text-xs">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-bold text-ink">{detail.customerName}</p>
-                <p className="mt-0.5 text-[11px] text-ink-muted">{detail.customerPhone}</p>
-              </div>
-              <StatusBadge status={detail.status} />
-            </div>
+        onAcc={acc}
+        onReject={(o) => {
+          setDetail(null);
+          setRejecting(o);
+        }}
+      />
 
-            <div className="rounded-[10px] bg-surface-warm p-3">
-              {detail.items.map((it, i) => (
-                <p key={i} className={i > 0 ? "mt-1.5" : ""}>
-                  <span className="font-semibold text-ink">{it.product}</span>
-                  <span className="text-ink-muted">
-                    {" "}
-                    — {it.color} · {it.size} ×{it.qty}
-                    {!it.hasDesign && " · Tanpa desain"}
-                  </span>
-                </p>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-[10px] bg-surface-muted p-2.5">
-                <p className="text-[10px] text-ink-muted">Masuk</p>
-                <p className="font-mono font-semibold text-ink">
-                  {formatTanggal(detail.enteredAt)}
-                </p>
-              </div>
-              <div className="rounded-[10px] bg-surface-muted p-2.5">
-                <p className="text-[10px] text-ink-muted">Deadline</p>
-                <p className="font-mono font-semibold text-ink">
-                  {formatTanggal(detail.deadline)}
-                </p>
-              </div>
-              <div className="rounded-[10px] bg-surface-muted p-2.5">
-                <p className="text-[10px] text-ink-muted">Estimasi selesai</p>
-                <p className="font-mono font-semibold text-ink">
-                  {detail.estimate ? formatTanggal(detail.estimate) : "-"}
-                </p>
-              </div>
-              <div className="rounded-[10px] bg-surface-muted p-2.5">
-                <p className="text-[10px] text-ink-muted">Total (lunas, tanpa DP)</p>
-                <p className="font-mono font-bold text-maroon">
-                  {formatRupiah(detail.subtotal)}
-                </p>
-              </div>
-            </div>
-
-            {detail.rejectReason && (
-              <div className="rounded-xl border border-danger-alert-border bg-danger-alert-bg px-3.5 py-2.5">
-                <p className="text-[11px] leading-relaxed text-danger">
-                  Alasan penolakan: {detail.rejectReason}
-                </p>
-              </div>
-            )}
-
-            {detail.status === "pending" && (
-              <div className="flex gap-2 border-t border-line-soft pt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    acc(detail.id);
-                    setDetail(null);
-                  }}
-                  className="h-[38px] flex-1 rounded-[10px] bg-maroon text-xs font-semibold text-white hover:bg-maroon-dark"
-                >
-                  ✓ ACC
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDetail(null);
-                    openReject(detail);
-                  }}
-                  className="h-[38px] flex-1 rounded-[10px] border border-danger-soft bg-surface text-xs font-semibold text-danger hover:bg-danger-alert-bg"
-                >
-                  ✕ REJECT
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
+      {/* Modal alasan REJECT (dipakai bersama dengan Pesanan Masuk) */}
+      <RejectModal
+        key={rejecting?.id ?? "none"}
+        order={rejecting}
+        onClose={() => setRejecting(null)}
+        onConfirm={reject}
+      />
 
       {/* Toast */}
       {toast && (

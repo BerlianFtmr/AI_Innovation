@@ -1,4 +1,4 @@
-import type { Customer, IncomingOrder, Order, Product, RecentOrder } from "../types";
+import type { Customer, Order, Product, RecentOrder } from "../types";
 
 /* ============================================================
    DATA CONTOH — persis dari spek desain (DESAIN-*-SPEC.md)
@@ -155,17 +155,19 @@ export const DASHBOARD_KPI = {
 };
 
 export const RECENT_ORDERS: RecentOrder[] = [
-  { id: "#ELN-240518", customer: "Nadia Putri", customerType: "Kaos Komunitas", initials: "NP", date: "2026-04-12", status: "new", total: 1_250_000 },
-  { id: "#ELN-240517", customer: "Rizky Pratama", customerType: "Kaos Cotton 30s", initials: "RP", date: "2026-04-11", status: "pending", total: 3_120_000 },
-  { id: "#ELN-240516", customer: "Dewi Lestari", customerType: "Hoodie Fleece", initials: "DA", date: "2026-04-10", status: "accepted", total: 6_600_000 },
-  { id: "#ELN-240515", customer: "Klub Futsal Garuda", customerType: "Kaos Dry-Fit", initials: "KF", date: "2026-04-09", status: "done", total: 1_710_000 },
-  { id: "#ELN-240514", customer: "Kedai Kopi Senja", customerType: "Apron Kanvas", initials: "IP", date: "2026-04-08", status: "accepted", total: 1_050_000 },
+  { id: "ORD-0012", customer: "Rizky Pratama", customerType: "Kaos Cotton Combed 30s", date: "2026-04-10", status: "pending", total: 3_120_000 },
+  { id: "ORD-0011", customer: "Dewi Lestari", customerType: "Hoodie Fleece", date: "2026-04-11", status: "new", total: 6_600_000 },
+  { id: "ORD-0010", customer: "Klub Futsal Garuda", customerType: "Kaos Dry-Fit", date: "2026-04-06", status: "accepted", total: 1_710_000 },
+  { id: "ORD-0009", customer: "Sanggar Wayang Budaya", customerType: "Kaos Cotton Combed 24s", date: "2026-03-30", status: "done", total: 3_900_000 },
+  { id: "ORD-0008", customer: "Andi Saputra", customerType: "Totebag Kanvas", date: "2026-04-05", status: "rejected", total: 225_000 },
 ];
 
-/* ---------- Pesanan Masuk ---------- */
-
-export const INCOMING_ORDERS: IncomingOrder[] = [
-  { id: "#ELN-240518", timeLabel: "8 menit lalu", customerName: "Nadia Putri", phone: "+62 8xx-xxxx-0018", productLine: "Kaos Komunitas · 25 pcs", total: 1_250_000 },
-  { id: "#ELN-240517", timeLabel: "1 jam lalu", customerName: "Rizky Pratama", phone: "+62 812-3456-7890", productLine: "Kaos Cotton Combed 30s · 36 pcs", total: 3_120_000 },
-  { id: "#ELN-240516", timeLabel: "3 jam lalu", customerName: "Dewi Lestari", phone: "+62 857-1122-3344", productLine: "Hoodie Fleece · 40 pcs", total: 6_600_000 },
-];
+/**
+ * Label waktu demo untuk feed Pesanan Masuk (key = order id).
+ * Pesanan Masuk menampilkan order berstatus `new`/`pending` (belum di-ACC/REJECT).
+ */
+export const INCOMING_LABELS: Record<string, string> = {
+  "ORD-0012": "8 menit yang lalu",
+  "ORD-0011": "1 jam yang lalu",
+  "ORD-0007": "3 jam yang lalu",
+};

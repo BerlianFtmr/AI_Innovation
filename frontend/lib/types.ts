@@ -52,21 +52,10 @@ export interface Customer {
 
 /** Baris ringkas untuk tabel Pesanan Terbaru di Dashboard */
 export interface RecentOrder {
-  id: string; // #ELN-240518
+  id: string; // ORD-0012
   customer: string;
   customerType: string;
-  initials: string;
   date: string; // ISO
   status: OrderStatus;
-  total: number;
-}
-
-/** Item feed Pesanan Masuk */
-export interface IncomingOrder {
-  id: string; // #ELN-240518
-  timeLabel: string; // "8 menit lalu"
-  customerName: string;
-  phone: string;
-  productLine: string; // "Kaos Komunitas · 25 pcs"
   total: number;
 }

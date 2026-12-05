@@ -12,7 +12,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import DataContohPill from "@/components/ui/DataContohPill";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { DASHBOARD_KPI, RECENT_ORDERS } from "@/lib/mock/data";
-import { formatRupiah, formatTanggal } from "@/lib/format";
+import { formatRupiah, formatTanggal, initialsOf } from "@/lib/format";
 
 const KPI = [
   {
@@ -134,7 +134,7 @@ export default function DashboardPage() {
                     <td>
                       <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-maroon-soft text-xs font-bold text-maroon">
-                          {r.initials}
+                          {initialsOf(r.customer)}
                         </div>
                         <div>
                           <p className="text-[13px] font-semibold text-ink">{r.customer}</p>
