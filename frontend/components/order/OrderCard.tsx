@@ -35,6 +35,12 @@ export default function OrderCard({
       {/* 1. Header kartu */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
+          {!order.isSeen && (
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-maroon"
+              title="Pesanan belum dibaca owner"
+            />
+          )}
           <span className="font-mono text-[13px] font-bold tracking-[0.02em] text-maroon-muted">
             {order.id}
           </span>

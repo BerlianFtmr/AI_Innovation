@@ -104,7 +104,7 @@ Pelanggan menghubungi akun WhatsApp yang telah menjadi **asisten WhatsApp terint
 | 🤖 LLM | **NVIDIA Nemotron 3** via [OpenRouter](https://openrouter.ai/) | Klasifikasi intent (konsultasi/pesanan), ekstraksi parameter, penyusunan balasan (JSON terstruktur) |
 | 🐍 Backend | Python · FastAPI | Logika domain: harga, estimasi, perakitan order, transisi status |
 | 🍃 Database | MongoDB (`mongo:7`) | Sumber kebenaran: pesanan, status, pembayaran, media |
-| 🖥️ Frontend | Next.js | Dashboard admin: card KPI, sidebar (Pesanan Masuk / Orderan), card order ACC/REJECT/SELESAI, konfirmasi pembayaran |
+| 🖥️ Frontend | Next.js | Dashboard admin: card KPI, sidebar (Orderan dengan filter status — pesanan masuk = tab Baru/Pending unread), card order ACC/REJECT/SELESAI, konfirmasi pembayaran |
 | 🐳 Deployment | Docker Compose | Semua komponen berjalan sebagai service terpisah dalam satu mesin demo |
 
 ---
@@ -124,12 +124,12 @@ Pelanggan menghubungi akun WhatsApp yang telah menjadi **asisten WhatsApp terint
 
 | Status | Arti | Trigger | Aksi otomatis |
 |--------|------|---------|---------------|
-| `new` / `pending` | Menunggu persetujuan | Ringkasan lengkap dibuat (`is_seen: false`) | Muncul di menu "Pesanan Masuk" (unread) + kirim ringkasan ke pelanggan |
+| `new` / `pending` | Menunggu persetujuan | Ringkasan lengkap dibuat (`is_seen: false`) | Muncul di menu "Orderan" tab Baru/Pending dengan penanda unread + kirim ringkasan ke pelanggan |
 | `accepted` | Disetujui admin | Admin klik **ACC** | Generate nota PDF + QRIS lunas → kirim ke pelanggan + estimasi selesai |
 | `rejected` | Ditolak admin | Admin klik **REJECT** | Kirim alasan + tawaran revisi |
 | `done` | Produksi selesai | Admin klik **SELESAI** | Kirim notifikasi selesai ke pelanggan |
 
-> Alur **unread**: order baru muncul di "Pesanan Masuk" dengan badge; setelah owner membukanya, `is_seen = true` dan tetap terlihat di "Orderan".
+> Alur **unread**: order baru muncul di "Orderan" tab Baru dengan titik maroon (unread); setelah owner membukanya, `is_seen = true` (`new` → `pending`) dan pesanan lanjut di tab Pending.
 
 ### Status pembayaran
 
@@ -152,7 +152,7 @@ Pelanggan menghubungi akun WhatsApp yang telah menjadi **asisten WhatsApp terint
 | F5 | Dialog melengkapi parameter | P0 | Bertanya jika kurang |
 | F6 | Hitung harga otomatis | P0 | `total = Σ (jumlah × harga/pcs) + biaya sablon` |
 | F7 | Estimasi tanggal selesai | P0 | Kapasitas harian + antrean + deadline |
-| F8 | Dashboard admin (Next.js) | P0 | KPI + sidebar Pesanan Masuk/Orderan + card order ACC/REJECT/SELESAI |
+| F8 | Dashboard admin (Next.js) | P0 | KPI + sidebar Orderan (filter status; pesanan masuk = tab Baru/Pending) + card order ACC/REJECT/SELESAI |
 | F9 | Notifikasi status ke pelanggan | P0 | Otomatis via WA |
 | F10 | QRIS lunas per pesanan (simulasi) | P1 | Generate per order (nominal = total), tanpa gateway riil |
 | F11 | Foto desain (multimodal) | P1 | Melampirkan gambar ke pesanan |
@@ -164,9 +164,9 @@ Pelanggan menghubungi akun WhatsApp yang telah menjadi **asisten WhatsApp terint
 
 - **Halaman utama (Dashboard):** card-card ringkasan KPI — jumlah pesanan baru, pending, accepted, done, total pendapatan.
 - **Sidebar menu:**
-  - **Pesanan Masuk** → order baru yang **belum dilihat owner** (`is_seen: false`, tanda unread).
-  - **Orderan** → daftar semua pesanan (card order dengan detail + tombol aksi).
-  - *(Opsional)* Produk, Pelanggan.
+  - **Orderan** → satu menu untuk semua pesanan dengan **tab filter status** (Semua/Baru/Pending/Disetujui/Ditolak/Selesai).
+  - Pesanan yang **belum dilihat owner** (`is_seen: false`) ditandai **titik maroon + badge BARU** pada tab Baru/Pending.
+  - **Produk, Pelanggan** → katalog & data pelanggan.
 - **Card order:** detail pesanan (produk, ukuran, warna, jumlah, total, deadline) + tombol **ACC**/**REJECT** → setelah ACC berubah jadi **SELESAI** + konfirmasi pembayaran **[Sudah Masuk]/[Belum Masuk]**.
 
 ### Kebutuhan non-fungsional (target)
@@ -329,7 +329,7 @@ Dokumentasi interaktif: **http://localhost:8000/docs** (Swagger UI).
 | POST | `/api/messages/{wa_phone}/design` | Terima file desain (dari WAHA/n8n) → lampirkan ke pesanan |
 | GET/DELETE | `/api/sessions/{wa_phone}` | Lihat/reset sesi percakapan |
 | POST | `/api/orders` | Buat order baru (status `new`, `is_seen: false`) |
-| GET | `/api/orders` | List order — filter `?status=` dan `?unread=true` (menu Pesanan Masuk) |
+| GET | `/api/orders` | List order — filter `?status=` dan `?unread=true` (tab Baru/Pending di Orderan) |
 | GET | `/api/orders/{order_no}` | Detail order |
 | PATCH | `/api/orders/{order_no}/seen` | Owner membuka order → `is_seen=true` (`new` → `pending`) |
 | PATCH | `/api/orders/{order_no}/status` | Transisi status (ACC/REJECT/SELESAI) + pipeline otomatis (invoice PDF + QRIS + notifikasi WA) |
@@ -378,7 +378,7 @@ AI-innovation/
 │   ├── workflow-waha-backend.json   # Workflow siap impor
 │   └── README-WORKFLOW.md
 ├── frontend/                  # Web Admin Next.js (App Router + Tailwind v4)
-│   ├── app/admin/             # Dashboard, Pesanan Masuk, Orderan, Produk, Pelanggan, Nota
+│   ├── app/admin/             # Dashboard, Orderan (incl. pesanan masuk/unread), Produk, Pelanggan, Nota
 │   ├── components/            # Sidebar, TopbarPill, OrderCard, Modal, badge, dsb.
 │   └── lib/                   # Design tokens, formatter, data contoh (mock)
 ├── seed/

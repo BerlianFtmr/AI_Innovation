@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   Heart,
-  Inbox,
   LayoutDashboard,
   Package,
   Shirt,
@@ -22,7 +21,6 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/admin/pesanan-masuk", label: "Pesanan Masuk", icon: Inbox },
   { href: "/admin/orderan", label: "Orderan", icon: Package },
   { href: "/admin/produk", label: "Produk", icon: Shirt },
   { href: "/admin/pelanggan", label: "Pelanggan", icon: Users },

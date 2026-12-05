@@ -54,7 +54,19 @@ export default function OrderanPage() {
     return o.id.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q);
   });
 
+  const unreadCount = orders.filter((o) => !o.isSeen).length;
+
   /* ---------- Aksi ---------- */
+  // Owner membuka detail → is_seen=true, dan status `new` → `pending`
+  // (selaras dengan backend: PATCH /api/orders/{order_no}/seen)
+  const openDetail = (o: Order) => {
+    if (!o.isSeen) {
+      patch(o.id, { isSeen: true, status: o.status === "new" ? "pending" : o.status });
+      setDetail({ ...o, isSeen: true, status: o.status === "new" ? "pending" : o.status });
+      return;
+    }
+    setDetail(o);
+  };
   const acc = (id: string) => {
     patch(id, { status: "accepted", paymentStatus: "unconfirmed", isSeen: true });
     setToast(`${id} disetujui — nota PDF + QRIS lunas dikirim ke pelanggan via bot.`);
@@ -81,7 +93,18 @@ export default function OrderanPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Orderan" subtitle="Semua pesanan pelanggan" />
+      <PageHeader
+        title="Orderan"
+        subtitle="Semua pesanan pelanggan"
+        right={
+          unreadCount > 0 ? (
+            <span className="inline-flex h-8 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[11px] text-ink-strong shadow-card">
+              <span className="h-1.5 w-1.5 rounded-full bg-maroon" />
+              {unreadCount} pesanan belum dibaca
+            </span>
+          ) : undefined
+        }
+      />
 
       {/* Filter & Search bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3.5 shadow-card lg:flex-row lg:items-center lg:justify-between">
@@ -131,7 +154,7 @@ export default function OrderanPage() {
             order={o}
             onAcc={acc}
             onReject={(o) => setRejecting(o)}
-            onDetail={setDetail}
+            onDetail={openDetail}
             onSudahMasuk={sudahMasuk}
             onBelumMasuk={belumMasuk}
             onSelesai={selesai}

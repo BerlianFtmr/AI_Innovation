@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 
 const LABELS: Array<{ prefix: string; label: string }> = [
-  { prefix: "/admin/pesanan-masuk", label: "Pesanan Masuk" },
+  { prefix: "/admin/pesanan-masuk", label: "Orderan" },
   { prefix: "/admin/orderan", label: "Orderan" },
   { prefix: "/admin/produk", label: "Produk" },
   { prefix: "/admin/pelanggan", label: "Pelanggan" },
