@@ -60,10 +60,22 @@ class CreateOrderBody(QuoteRequest):
 
 def _next_order_no() -> str:
     today = datetime.utcnow().strftime("%Y%m%d")
-    count = get_collection("orders").count_documents(
-        {"order_no": {"$regex": f"^ORD-{today}"}}
+    # Urutan = MAX nomor hari ini + 1 (BUKAN count_documents): order uji/lama
+    # yang terhapus membuat hitungan mundur dan nomor baru menabrak dokumen
+    # yang masih ada (E11000 dup key — terjadi nyata 6 Des 2026). Nomor
+    # zero-padded 3 digit, jadi sort leksikografis = sort numerik (s.d. 999).
+    last = (
+        get_collection("orders")
+        .find(
+            {"order_no": {"$regex": f"^ORD-{today}-\\d+$"}},
+            {"order_no": 1, "_id": 0},
+        )
+        .sort("order_no", -1)
+        .limit(1)
     )
-    return f"ORD-{today}-{count + 1:03d}"
+    last_no = next(iter(last), None)
+    seq = int(last_no["order_no"].rsplit("-", 1)[1]) + 1 if last_no else 1
+    return f"ORD-{today}-{seq:03d}"
 
 
 def create_order_document(

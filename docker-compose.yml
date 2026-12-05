@@ -1,6 +1,6 @@
 # ============================================================
 # Asisten WhatsApp UMKM Sablon/Konveksi — Docker Compose
-# 4 kontainer: backend (FastAPI) · n8n · MongoDB · WAHA
+# 5 kontainer: backend (FastAPI) · frontend (Next.js) · n8n · MongoDB · WAHA
 # ============================================================
 name: umkm-sablon
 
@@ -170,6 +170,41 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    logging: *default-logging
+    networks:
+      - umkm-net
+
+  # ---------- 5. Frontend (Next.js — dashboard admin + nota publik /pay) ----------
+  # Port host 3002 → container 3000 (3000 di host dipakai service lain).
+  # Cloudflare Tunnel cukup menunjuk ke http://localhost:3002 — SEMUA rute
+  # (admin, /pay/[token], BFF callback) lewat container ini; backend tetap
+  # tidak pernah publik (halaman nota fetch backend server-side via BFF).
+  frontend:
+    build:
+      context: ./fe_AI-Innovator
+      dockerfile: Dockerfile
+    container_name: umkm-frontend
+    restart: unless-stopped
+    environment:
+      # Alamat backend dari sisi SERVER Next.js (BFF) — nama service di network
+      # compose, dievaluasi RUNTIME (bukan di-inline saat build).
+      # CATATAN: dashboard admin di browser owner tetap memanggil
+      # http://localhost:8000 (NEXT_PUBLIC_API_BASE, ter-inline saat build;
+      # default) — cukup di-host, tidak lewat tunnel publik.
+      API_INTERNAL_BASE: http://backend:8000
+      NODE_ENV: production
+    ports:
+      - "3002:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # Sukses saat port 3000 mendengarkan (tanpa perlu auth).
+      test: ["CMD", "node", "-e", "require('net').connect({port:3000,host:'127.0.0.1'}).on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
       interval: 15s
       timeout: 10s
       retries: 5
