@@ -145,23 +145,25 @@ services:
       WAHA_SESSION: ${WAHA_SESSION:-default}
       # Estimasi produksi (FR-07): kapasitas harian + zona waktu
       DAILY_CAPACITY_PCS: ${DAILY_CAPACITY_PCS:-200}
-      # Retensi file pelanggan: nota PDF/QRIS/desain otomatis dihapus setelah N
-      # hari untuk order yang sudah selesai (order aktif tidak disentuh;
-      # data order tetap di MongoDB). 0 = nonaktif. Lihat app/retention.py.
+      # Retensi file pelanggan: file desain otomatis dihapus setelah N hari untuk
+      # order yang sudah selesai (order aktif tidak disentuh; data order tetap di
+      # MongoDB). 0 = nonaktif. Lihat app/retention.py. (Nota = halaman web,
+      # tidak ada file PDF/QRIS lagi.)
       RETENTION_DAYS: ${RETENTION_DAYS:-30}
       TIMEZONE: ${TZ:-Asia/Jakarta}
       # Notifikasi owner (FR-14.2): nomor WA owner untuk bukti bayar baru
       OWNER_WA: ${OWNER_WA:-}
       # CORS untuk dashboard admin/frontend (dipisah koma)
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
-      # Invoice/Nota PDF (FR-13): identitas toko + URL backend yang bisa diakses WAHA
+      # Identitas toko + URL publik FE untuk link nota yang dikirim bot saat ACC
+      # (isi dengan domain Cloudflare Tunnel, mis. https://xxx.trycloudflare.com)
       SHOP_NAME: ${SHOP_NAME:-AI-UMKM}
       SHOP_PHONE: ${SHOP_PHONE:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       BACKEND_BASE_URL: http://backend:8000
     ports:
       - "8000:8000" # REST API untuk web app admin (Next.js)
     volumes:
-      - invoice_data:/app/data/invoices # nota PDF + gambar QRIS (FR-13)
       - design_data:/app/data/designs # file desain pelanggan (FR-12)
     depends_on:
       mongodb:
@@ -180,7 +182,9 @@ volumes:
   mongo_data:
   waha_sessions:
   n8n_data:
-  invoice_data:
+  # volume lama `invoice_data` (nota PDF + QRIS PNG) tidak lagi dipakai —
+  # nota sekarang halaman web /pay/{token} (keputusan 6 Des 2026). Volume fisik
+  # di host (jika ada sisa) bisa dihapus manual: docker volume rm umkm-sablon_invoice_data
   design_data:
 
 networks:

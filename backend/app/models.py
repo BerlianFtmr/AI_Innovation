@@ -95,24 +95,29 @@ class QuoteOut(BaseModel):
 OrderStatus = Literal[
     "new",       # order baru — belum dilihat owner (unread)
     "pending",   # sudah dilihat owner — menunggu keputusan
-    "accepted",  # ACC — nota + QRIS lunas dikirim ke pelanggan
+    "accepted",  # ACC — link nota publik (/pay/{token}) dikirim ke pelanggan
     "rejected",  # ditolak admin (+ alasan)
     "done",      # produksi selesai
 ]
 
-PaymentStatus = Literal["pending", "confirmed"]
+PaymentStatus = Literal["pending", "paid"]
 
 
 class PaymentRecord(BaseModel):
-    """Pembayaran QRIS lunas per pesanan (FR-11/FR-14 — simulasi)."""
+    """Pembayaran per pesanan (FR-11/FR-14 — gateway simulasi bergaya webhook).
+
+    Nota = halaman web publik `/pay/{token}` (token UUID, dibuat saat ACC).
+    `status` lama `"confirmed"` (dokumen Mongo lama) dinormalisasi menjadi
+    `"paid"` saat dibaca — lihat `normalize_payment_status` di routes.py.
+    """
 
     model_config = ConfigDict(extra="ignore")
 
+    token: str = ""              # UUID — kunci URL nota + callback bayar (dibuat saat ACC)
     status: PaymentStatus = "pending"
-    qris_ref: str = ""           # path gambar QRIS (dibuat saat ACC)
-    proof_media_ref: str = ""    # bukti bayar terakhir dari pelanggan (url/ref media)
     paid_at: Optional[datetime] = None
-    confirmed_by: str = ""       # admin yang mengonfirmasi
+    paid_via: Optional[str] = None  # "link" (gateway simulasi) | "manual" (override owner)
+    proof_media_ref: str = ""    # bukti bayar terakhir dari pelanggan (jalur cadangan)
 
 
 class OrderItem(BaseModel):
@@ -158,7 +163,6 @@ class Order(BaseModel):
     estimated_finish: Optional[str] = None    # estimasi selesai (FR-07)
     deadline_feasible: Optional[bool] = None  # False = deadline di bawah estimasi (FR-07.2)
     payments: PaymentRecord = Field(default_factory=PaymentRecord)
-    invoice_pdf: str = ""                     # FR-13.6
     timeline: List[TimelineEvent] = Field(default_factory=list)
     source_chat: str = "wa"
     created_at: datetime = Field(default_factory=datetime.utcnow)

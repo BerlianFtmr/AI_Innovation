@@ -31,8 +31,8 @@ async def lifespan(app: FastAPI):
     except Exception:  # noqa: BLE001
         # Jangan crash saat startup; /health akan melaporkan status degraded.
         pass
-    # Retensi file pelanggan (best-effort): bersihkan nota/desain lama tiap 24 jam
-    # supaya volume invoice_data/design_data tidak membengkak.
+    # Retensi file pelanggan (best-effort): bersihkan file desain lama tiap 24 jam
+    # supaya volume design_data tidak membengkak (nota = halaman web, tanpa file).
     try:
         from app.retention import start_retention_loop
 

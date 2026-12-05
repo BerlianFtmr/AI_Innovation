@@ -1,15 +1,16 @@
-"""Retensi file pelanggan — jaga volume `invoice_data` & `design_data` tidak membengkak.
+"""Retensi file pelanggan — jaga volume `design_data` tidak membengkak.
 
 Prinsip "seimbang" (data bisnis vs file fisik):
 - Data order tetap selamanya di MongoDB (kecil, bukti transaksi) — TIDAK dihapus.
-- File fisik (nota PDF, gambar QRIS, file desain) dihapus otomatis setelah
-  `RETENTION_DAYS` hari untuk order yang sudah selesai/ditolak.
+- Nota sudah TIDAK berupa file (halaman web `/pay/{token}` — keputusan 6 Des 2026);
+  satu-satunya file fisik yang diretensi adalah file desain pelanggan.
+- File desain dihapus otomatis setelah `RETENTION_DAYS` hari untuk order yang
+  sudah selesai/ditolak.
 - Order yang masih aktif (`new`/`pending`/`accepted`) TIDAK pernah disentuh,
 - File yang masih dirujuk order aktif/muda juga tidak pernah dihapus.
 
-Ruang lingkup: HANYA folder milik project ini (`settings.invoice_dir` &
-`settings.design_dir`). Tidak menyentuh container, image, atau volume
-project Docker lain di host.
+Ruang lingkup: HANYA folder milik project ini (`settings.design_dir`). Tidak
+menyentuh container, image, atau volume project Docker lain di host.
 """
 
 import os
@@ -40,22 +41,17 @@ def _referenced_files() -> set:
             {"created_at": {"$gt": cutoff}},
         ]
     }
-    projection = {"invoice_pdf": 1, "payments": 1, "design_files": 1}
+    projection = {"design_files": 1}
     for doc in get_collection("orders").find(query, projection):
-        paths = [
-            doc.get("invoice_pdf"),
-            (doc.get("payments") or {}).get("qris_ref"),
-        ]
         for design in doc.get("design_files") or []:
-            paths.append((design or {}).get("url"))
-        for path in paths:
+            path = (design or {}).get("url")
             if path:
                 referenced.add(os.path.basename(str(path)))
     return referenced
 
 
 def cleanup_once() -> dict:
-    """Hapus file lama yang tidak lagi dirujuk order aktif. Best-effort.
+    """Hapus file desain lama yang tidak lagi dirujuk order aktif. Best-effort.
 
     Return: {"enabled", "deleted", "kept", "freed_bytes"}.
     """
@@ -67,9 +63,8 @@ def cleanup_once() -> dict:
     deleted = kept = 0
     freed = 0
 
-    for dir_path in (settings.invoice_dir, settings.design_dir):
-        if not os.path.isdir(dir_path):
-            continue
+    dir_path = settings.design_dir
+    if os.path.isdir(dir_path):
         for name in os.listdir(dir_path):
             path = os.path.join(dir_path, name)
             if not os.path.isfile(path):

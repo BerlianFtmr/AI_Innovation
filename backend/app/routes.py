@@ -3,20 +3,21 @@
 Endpoint utama:
   - Katalog & aturan harga      : /api/products, /api/pricing-rules
   - Quote (kalkulasi harga)     : POST /api/quote
-  - Order (create/read/status)  : /api/orders (+ seen, invoice, qris)
-  - Pembayaran (FR-11/FR-14)    : /api/orders/{no}/payment[/proof]
+  - Order (create/read/status)  : /api/orders (+ seen)
+  - Nota publik (token UUID)    : GET /api/pay/{token}
+  - Gateway bayar simulasi      : POST /api/pay/{token}/callback (webhook-style)
+  - Pembayaran (FR-11/FR-14)    : /api/orders/{no}/payment[/proof] (override manual)
   - Proses pesan (bot)          : POST /api/messages
 """
 
+import uuid
 from datetime import datetime
 from typing import List, Literal, Optional
 
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Query, status as http_status
-from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from app import invoice as invoice_service
 from app import notify
 from app import dialog
 from app.config import settings
@@ -36,6 +37,10 @@ router = APIRouter(prefix="/api")
 
 VALID_STATUSES = set(OrderStatus.__args__)
 
+# Nilai status pembayaran lama yang tetap dianggap LUNAS (backward-compat baca:
+# dokumen Mongo lama menyimpan "confirmed" sebelum migrasi ke pending|paid).
+_PAID_LEGACY = {"paid", "confirmed"}
+
 
 # ---------------------------------------------------------------
 # Helper
@@ -45,6 +50,41 @@ def _serialize(doc: dict) -> dict:
     if "_id" in doc:
         doc["_id"] = str(doc["_id"])
     return doc
+
+
+def _normalize_payment(payments: Optional[dict]) -> dict:
+    """Normalisasi dokumen `payments` dari Mongo ke skema baru (pending|paid).
+
+    Dokumen lama: status "confirmed" → "paid", paid_via kosong → "manual"
+    (satu-satunya jalur konfirmasi lama adalah override owner).
+    """
+    pay = dict(payments or {})
+    if pay.get("status") in _PAID_LEGACY and not pay.get("paid_via"):
+        pay["paid_via"] = "manual"
+    if pay.get("status") in _PAID_LEGACY:
+        pay["status"] = "paid"
+    elif pay.get("status") not in ("pending", "paid"):
+        pay["status"] = "pending"
+    return pay
+
+
+def _qris_payload(order_no: str, total: int) -> str:
+    """Payload string QRIS simulasi — dirender client-side di FE (lib qrcode).
+
+    Format identik dengan payload nota lama (lib/nota.ts FE) agar QR yang
+    tampil konsisten antara admin preview lama dan halaman bayar baru.
+    """
+    return f"QRIS-SIMULASI|SABLONKU|{order_no}|NOMINAL:{int(total)}|LUNAS-TANPA-DP"
+
+
+def _nota_base_url() -> str:
+    """Base URL publik halaman nota (domain tunnel FE) — dipakai bot saat ACC."""
+    base = (settings.public_base_url or "").strip().rstrip("/")
+    if base:
+        return base
+    # Fallback pengembangan lokal (FE berjalan di port 3002 host).
+    print("[nota] PUBLIC_BASE_URL kosong — link memakai http://localhost:3002 (hanya dari host)")
+    return "http://localhost:3002"
 
 
 def _rupiah(n: int) -> str:
@@ -297,8 +337,8 @@ class StatusUpdateBody(BaseModel):
 def update_order_status(order_no: str, body: StatusUpdateBody):
     """Transisi status pesanan + pipeline otomatis (FR-09.9).
 
-    - `accepted` (ACC)  → generate Invoice PDF (Nota Order) + QRIS lunas
-      (simulasi) + kirim nota & estimasi ke pelanggan via WA (FR-13, FR-10.2).
+    - `accepted` (ACC)  → generate token UUID nota publik (/pay/{token}) +
+      kirim LINK nota (berisi QRIS client-side) ke pelanggan via WA (FR-13, FR-10.2).
     - `rejected` (REJECT) → kirim alasan + tawaran revisi (FR-10.3).
     - `done` (SELESAI)  → kirim notifikasi selesai (FR-10.4).
     """
@@ -314,7 +354,6 @@ def update_order_status(order_no: str, body: StatusUpdateBody):
     timeline.append({"status": body.to, "at": now, "by": body.by})
 
     update: dict = {"$set": {"status": body.to, "timeline": timeline, "updated_at": now}}
-    inv = None
 
     if body.to == "rejected":
         # simpan alasan reject agar tampil di dashboard (FR-10.3)
@@ -322,36 +361,33 @@ def update_order_status(order_no: str, body: StatusUpdateBody):
     elif body.to in ("accepted", "done"):
         update["$unset"] = {"reject_reason": ""}  # bersihkan bila status pulih
 
+    nota_token = None
     if body.to == "accepted":
-        # FR-13.1/13.3: nota PDF + QRIS lunas (simulasi) dibuat saat ACC
-        eta = body.eta or doc.get("estimated_finish")
-        try:
-            inv = invoice_service.generate_invoice({**doc, "estimated_finish": eta})
-        except Exception as exc:  # noqa: BLE001
-            raise HTTPException(500, f"Gagal membuat invoice: {exc}")
-        update["$set"]["estimated_finish"] = eta
-        update["$set"]["invoice_pdf"] = inv["invoice_pdf"]
-        update["$set"]["payments.qris_ref"] = inv["qris_image"]
+        # FR-13 (revisi): nota = halaman web publik /pay/{token} — TIDAK ada PDF
+        # di server. Token UUID dibuat saat ACC; status pembayaran yang sudah
+        # lunas tidak di-reset bila order di-ACC ulang.
+        pay = doc.get("payments") or {}
+        nota_token = str(uuid.uuid4())
+        update["$set"]["payments.token"] = nota_token
+        if pay.get("status") not in _PAID_LEGACY:
+            update["$set"]["payments.status"] = "pending"
+        update["$set"]["estimated_finish"] = body.eta or doc.get("estimated_finish")
 
     col.update_one({"order_no": order_no}, update)
     new_doc = col.find_one({"order_no": order_no})
 
     # ---- Notifikasi pelanggan (FR-10) — best-effort ----
     reply = None
-    if body.to == "accepted" and inv:
+    if body.to == "accepted" and nota_token:
         eta = new_doc.get("estimated_finish")
+        link = f"{_nota_base_url()}/pay/{nota_token}"
         reply = (
             f"Pesanan *{order_no}* sudah di-ACC admin ✅\n"
-            f"Berikut nota order + QRIS pembayaran (nominal {_rupiah(doc['total_amount'])}).\n"
-            f"Estimasi selesai: *{eta}*.\n"
-            "Silakan bayar lalu kirim bukti bayarnya (foto/screenshot) ke chat ini ya 🙏"
+            f"Total: {_rupiah(doc['total_amount'])}. Estimasi selesai: *{eta}*.\n\n"
+            f"Nota & pembayaran QRIS di sini ya 👇\n{link}\n\n"
+            "Buka linknya, scan QRIS, lalu tekan tombol *Saya Sudah Bayar* 🙏"
         )
         notify.send_text(doc["customer_wa"], reply)
-        notify.send_file(
-            doc["customer_wa"],
-            f"{settings.backend_base_url}/api/orders/{order_no}/invoice",
-            f"NOTA-{order_no}.pdf",
-        )
     elif body.to == "rejected":
         reason = body.reason or "tidak dapat diproses saat ini"
         reply = (
@@ -502,7 +538,13 @@ class PaymentDecisionBody(BaseModel):
 
 @router.patch("/orders/{order_no}/payment")
 def decide_payment(order_no: str, body: PaymentDecisionBody):
-    """FR-14.3–14.5: owner konfirmasi pembayaran → bot kirim pesan sesuai keputusan."""
+    """FR-14.3–14.5: OVERRIDE MANUAL owner (jalur cadangan: transfer bank/lain,
+    sengketa, atau link nota gagal). Jalur utama = callback gateway simulasi.
+
+    - `sudah_masuk` → payments.status="paid" + paid_via="manual" + paid_at,
+      bot kirim konfirmasi "segera diproduksi".
+    - `belum_masuk` → status tetap pending, bot minta cek ulang.
+    """
     col = get_collection("orders")
     doc = col.find_one({"order_no": order_no})
     if not doc:
@@ -510,15 +552,15 @@ def decide_payment(order_no: str, body: PaymentDecisionBody):
 
     now = datetime.utcnow()
     if body.decision == "sudah_masuk":
-        # FR-14.5: set payments.status=confirmed + paid_at
+        # Override manual: set paid + paid_via="manual" (pengganti confirmed_by)
         timeline = _push_timeline(doc, "payment_confirmed", body.by)
         col.update_one(
             {"order_no": order_no},
             {
                 "$set": {
-                    "payments.status": "confirmed",
+                    "payments.status": "paid",
                     "payments.paid_at": now,
-                    "payments.confirmed_by": body.by,
+                    "payments.paid_via": "manual",
                     "timeline": timeline,
                     "updated_at": now,
                 }
@@ -531,7 +573,7 @@ def decide_payment(order_no: str, body: PaymentDecisionBody):
             f"Estimasi selesai: *{eta}*."
         )
     else:
-        # FR-14.4: pembayaran belum diterima
+        # FR-14.4: pembayaran belum diterima (status tetap pending)
         timeline = _push_timeline(doc, "payment_not_received", body.by)
         col.update_one(
             {"order_no": order_no},
@@ -549,25 +591,112 @@ def decide_payment(order_no: str, body: PaymentDecisionBody):
     }
 
 
-@router.get("/orders/{order_no}/invoice")
-def download_invoice(order_no: str):
-    """Unduh Invoice PDF (Nota Order) — FR-13.6."""
-    doc = get_collection("orders").find_one({"order_no": order_no})
-    if not doc:
-        raise HTTPException(404, "Order tidak ditemukan")
-    path = doc.get("invoice_pdf")
-    if not path:
-        raise HTTPException(404, "Invoice belum dibuat (order belum di-ACC)")
-    return FileResponse(path, media_type="application/pdf", filename=f"NOTA-{order_no}.pdf")
+# ---------------------------------------------------------------
+# Nota publik (token UUID) + gateway bayar simulasi (webhook-style)
+# ---------------------------------------------------------------
+class PaymentCallbackBody(BaseModel):
+    """Payload webhook gateway simulasi (mirip Midtrans/Xendit settlement).
+
+    Untuk produksi: ganti pemanggilnya menjadi webhook gateway riil (dengan
+    signature verification) — alur backend/DB/FE tidak perlu berubah.
+    """
+
+    event: str = "payment.settled"
+    reference: str = ""  # id transaksi gateway (opsional, hanya informasi)
 
 
-@router.get("/orders/{order_no}/qris")
-def download_qris(order_no: str):
-    """Unduh gambar QRIS (simulasi) — FR-13.3 (aset terpisah untuk kirim ulang)."""
-    doc = get_collection("orders").find_one({"order_no": order_no})
+@router.get("/pay/{token}")
+def get_nota_by_token(token: str):
+    """Data nota publik untuk halaman `/pay/{token}` (di-fetch SERVER-SIDE oleh FE).
+
+    Backend tidak publik — FE berperan BFF; endpoint ini diakses via token UUID
+    (capability URL, batasan disengaja untuk simulasi).
+    """
+    doc = get_collection("orders").find_one({"payments.token": token})
     if not doc:
-        raise HTTPException(404, "Order tidak ditemukan")
-    path = (doc.get("payments") or {}).get("qris_ref")
-    if not path:
-        raise HTTPException(404, "QRIS belum dibuat (order belum di-ACC)")
-    return FileResponse(path, media_type="image/png", filename=f"{order_no}-qris.png")
+        raise HTTPException(404, "Nota tidak ditemukan")
+
+    pay = _normalize_payment(doc.get("payments"))
+    return {
+        "order_no": doc.get("order_no"),
+        "customer_name": doc.get("customer_name") or "-",
+        "customer_wa": doc.get("customer_wa"),
+        "created_at": doc.get("created_at"),
+        "items": [
+            {
+                "product_name": it.get("product_name"),
+                "size_breakdown": it.get("size_breakdown") or {},
+                "print_type": it.get("print_type", "rubber"),
+                "color_count": it.get("color_count", 1),
+                "unit_price": it.get("unit_price", 0),
+                "line_total": it.get("line_total", 0),
+            }
+            for it in (doc.get("items") or [])
+        ],
+        "total_amount": doc.get("total_amount", 0),
+        "target_deadline": doc.get("target_deadline"),
+        "estimated_finish": doc.get("estimated_finish"),
+        "payment": {
+            "status": pay.get("status", "pending"),
+            "paid_via": pay.get("paid_via"),
+            "paid_at": pay.get("paid_at"),
+        },
+        "qris_payload": _qris_payload(doc.get("order_no", ""), doc.get("total_amount", 0)),
+    }
+
+
+@router.post("/pay/{token}/callback")
+def payment_callback(token: str, body: PaymentCallbackBody):
+    """Webhook gateway simulasi: `{event:"payment.settled", ...}` → lunas.
+
+    - Set payments.status="paid", paid_via="link", paid_at.
+    - Kirim notifikasi WA "segera diproduksi" (best-effort).
+    - IDEMPOTEN: callback ulang saat sudah lunas → 200 tanpa efek samping ganda
+      (tanpa timeline duplikat, tanpa notifikasi ulang).
+    """
+    col = get_collection("orders")
+    doc = col.find_one({"payments.token": token})
+    if not doc:
+        raise HTTPException(404, "Nota tidak ditemukan")
+
+    pay = _normalize_payment(doc.get("payments"))
+    order_no = doc.get("order_no", "")
+
+    if pay.get("status") == "paid" or body.event != "payment.settled":
+        # Idempoten: sudah lunas (atau event tak dikenal) → tidak ada efek samping.
+        return {
+            "status": "already_paid" if pay.get("status") == "paid" else "ignored",
+            "order_no": order_no,
+            "payment": pay,
+        }
+
+    now = datetime.utcnow()
+    timeline = _push_timeline(doc, "payment_settled", "gateway")
+    col.update_one(
+        {"payments.token": token},
+        {
+            "$set": {
+                "payments.status": "paid",
+                "payments.paid_at": now,
+                "payments.paid_via": "link",
+                "timeline": timeline,
+                "updated_at": now,
+            }
+        },
+    )
+
+    eta = doc.get("estimated_finish") or "-"
+    reply = (
+        f"Pembayaran pesanan *{order_no}* sudah kami terima ✅ "
+        "Pesanan segera kami produksi.\n"
+        f"Estimasi selesai: *{eta}*."
+    )
+    notify.send_text(doc["customer_wa"], reply)
+
+    new_doc = col.find_one({"payments.token": token})
+    return {
+        "status": "paid",
+        "order_no": order_no,
+        "payment": _normalize_payment((new_doc or {}).get("payments")),
+        "reply": reply,
+    }

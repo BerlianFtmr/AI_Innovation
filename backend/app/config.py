@@ -35,15 +35,19 @@ class Settings(BaseSettings):
     # Notifikasi owner (FR-14.2) — nomor WA owner (format 628xxx)
     owner_wa: str = ""
 
-    # Retensi file fisik (nota PDF / QRIS / desain) dalam hari — 0 = nonaktif.
+    # Retensi file fisik (file desain pelanggan) dalam hari — 0 = nonaktif.
     # Data order tetap tersimpan di MongoDB; yang dibersihkan hanya file lamanya.
+    # (Nota tidak lagi berupa file — halaman web /pay/{token}, tanpa PDF server.)
     retention_days: int = 30
 
-    # Invoice/Nota PDF (FR-13)
-    invoice_dir: str = "/app/data/invoices"
     # File desain pelanggan (FR-12)
     design_dir: str = "/app/data/designs"
     backend_base_url: str = "http://backend:8000"  # URL backend yang bisa diakses WAHA
+
+    # URL publik FE (domain Cloudflare Tunnel, mis. https://xxx.trycloudflare.com)
+    # — dipakai bot saat ACC untuk membangun link nota /pay/{token}.
+    public_base_url: str = ""
+
     shop_name: str = "AI-UMKM"
     shop_phone: str = ""
 
