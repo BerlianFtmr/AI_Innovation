@@ -53,9 +53,8 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Elnoss / Admin Panel"
         title="Dashboard"
-        subtitle="Selamat datang, Admin Elnoss"
+        subtitle="Selamat datang, Admin Demo"
         right={<DataContohPill />}
       />
 
@@ -164,7 +163,7 @@ export default function DashboardPage() {
               <FileText className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </div>
             <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.08em] text-white/75">
-              Elnoss Studio
+              Sablonku Studio
             </p>
             <h3 className="mt-2 font-display text-2xl font-normal leading-[1.2] tracking-[0.01em]">
               Setiap pesanan, cerita baru.
