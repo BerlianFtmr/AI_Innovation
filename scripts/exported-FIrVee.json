@@ -1,0 +1,334 @@
+﻿[
+  {
+    "updatedAt": "2026-12-05T04:57:00.162Z",
+    "createdAt": "2026-12-05T04:57:00.162Z",
+    "id": "FIrVeeCJ8Jv7lWtr",
+    "name": "WAHA -> Backend Bot (Sablonsi)",
+    "description": null,
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "waha",
+          "responseMode": "onReceived",
+          "options": {}
+        },
+        "id": "b3e6a1d0-0000-4000-8000-000000000001",
+        "name": "Webhook WAHA",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 1.2,
+        "position": [
+          0,
+          0
+        ],
+        "webhookId": "sablonsi-waha"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "cond-incoming-only",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "leftValue": "={{ $json.body.payload.fromMe !== true && !$json.body.payload.from.includes('status@broadcast') && (!!($json.body.payload.body || '').trim() || $json.body.payload.hasMedia === true) }}",
+                "rightValue": ""
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "b3e6a1d0-0000-4000-8000-000000000004",
+        "name": "Hanya Pesan Masuk",
+        "type": "n8n-nodes-base.filter",
+        "typeVersion": 2.2,
+        "position": [
+          220,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "cond-has-media",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                },
+                "leftValue": "={{ $json.body.payload.hasMedia === true }}",
+                "rightValue": ""
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "b3e6a1d0-0000-4000-8000-000000000005",
+        "name": "Ada Media?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          440,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "method": "GET",
+          "url": "={{ $json.body.payload.media.url.replace('http://localhost:3000', 'http://waha:3000') }}",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "X-Api-Key",
+                "value": "={{ $env.WAHA_API_KEY }}"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file",
+                "outputPropertyName": "data"
+              }
+            },
+            "timeout": 30000
+          }
+        },
+        "id": "b3e6a1d0-0000-4000-8000-000000000006",
+        "name": "Unduh Media dari WAHA",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          660,
+          -160
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://backend:8000/api/designs/upload",
+          "sendBody": true,
+          "contentType": "multipart-form-data",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "wa_phone",
+                "value": "={{ $('Webhook WAHA').item.json.body.payload.from.split('@')[0] }}"
+              },
+              {
+                "name": "caption",
+                "value": "={{ $('Webhook WAHA').item.json.body.payload.body || '' }}"
+              },
+              {
+                "parameterType": "formBinaryData",
+                "name": "file",
+                "inputDataFieldName": "data"
+              }
+            ]
+          },
+          "options": {
+            "timeout": 60000
+          }
+        },
+        "id": "b3e6a1d0-0000-4000-8000-000000000007",
+        "name": "Upload Desain ke Backend",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          880,
+          -160
+        ]
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "// Kirim balasan via WAHA memakai fetch langsung (hindari keep-alive socket\n// axios n8n yang bisa menggantung setelah WAHA restart).\nconst reply = $input.first().json.reply || '';\nconst chatId = $('Webhook WAHA').first().json.body.payload.from;\nconst res = await fetch('http://waha:3000/api/sendText', {\n  method: 'POST',\n  headers: {\n    'X-Api-Key': $env.WAHA_API_KEY,\n    'Content-Type': 'application/json',\n  },\n  body: JSON.stringify({ session: 'default', chatId, text: reply }),\n  signal: AbortSignal.timeout(15000),\n});\nreturn [{ json: { statusCode: res.status } }];"
+        },
+        "id": "b3e6a1d0-0000-4000-8000-000000000008",
+        "name": "Kirim Konfirmasi Desain",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1100,
+          -160
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://backend:8000/api/messages",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "{\n  \"text\": \"{{ $json.body.payload.body }}\",\n  \"wa_phone\": \"{{ $json.body.payload.from.split('@')[0] }}\"\n}",
+          "options": {
+            "timeout": 40000
+          }
+        },
+        "id": "b3e6a1d0-0000-4000-8000-000000000002",
+        "name": "Proses ke Backend (LLM)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          660,
+          160
+        ]
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "jsCode": "// Kirim balasan via WAHA memakai fetch langsung (hindari keep-alive socket\n// axios n8n yang bisa menggantung setelah WAHA restart).\nconst reply = $input.first().json.reply || '';\nconst chatId = $('Webhook WAHA').first().json.body.payload.from;\nconst res = await fetch('http://waha:3000/api/sendText', {\n  method: 'POST',\n  headers: {\n    'X-Api-Key': $env.WAHA_API_KEY,\n    'Content-Type': 'application/json',\n  },\n  body: JSON.stringify({ session: 'default', chatId, text: reply }),\n  signal: AbortSignal.timeout(15000),\n});\nreturn [{ json: { statusCode: res.status } }];"
+        },
+        "id": "b3e6a1d0-0000-4000-8000-000000000003",
+        "name": "Kirim Balasan via WAHA",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          880,
+          160
+        ],
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000
+      }
+    ],
+    "connections": {
+      "Webhook WAHA": {
+        "main": [
+          [
+            {
+              "node": "Hanya Pesan Masuk",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Hanya Pesan Masuk": {
+        "main": [
+          [
+            {
+              "node": "Ada Media?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ada Media?": {
+        "main": [
+          [
+            {
+              "node": "Unduh Media dari WAHA",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Proses ke Backend (LLM)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Unduh Media dari WAHA": {
+        "main": [
+          [
+            {
+              "node": "Upload Desain ke Backend",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Upload Desain ke Backend": {
+        "main": [
+          [
+            {
+              "node": "Kirim Konfirmasi Desain",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Proses ke Backend (LLM)": {
+        "main": [
+          [
+            {
+              "node": "Kirim Balasan via WAHA",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "meta": {
+      "templateCredsSetupCompleted": true
+    },
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "4ccd9c5c-7f12-4946-8cdb-4ac09b69bf62",
+    "activeVersionId": "4ccd9c5c-7f12-4946-8cdb-4ac09b69bf62",
+    "versionCounter": 1,
+    "triggerCount": 1,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-12-05T04:57:00.168Z",
+        "createdAt": "2026-12-05T04:57:00.168Z",
+        "role": "workflow:owner",
+        "workflowId": "FIrVeeCJ8Jv7lWtr",
+        "projectId": "XjR9bgicVCf1r96k",
+        "project": {
+          "updatedAt": "2026-12-04T16:12:04.251Z",
+          "createdAt": "2026-12-04T16:12:04.251Z",
+          "id": "XjR9bgicVCf1r96k",
+          "name": "Unnamed Project",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "2f040930-9111-45b3-84a5-55681cf3e21b"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": null,
+      "description": null
+    }
+  }
+]

@@ -1,0 +1,1 @@
+{"event":"message","session":"default","engine":"NOWEB","payload":{"id":"TEST-E2E-MEDIA-001","from":"6285837737400@c.us","fromMe":false,"to":"6285837737400@c.us","hasMedia":true,"media":{"url":"http://localhost:3000/api/files/default/TESTMEDIA123.png","mimetype":"image/png","filename":"desain-kaos.png"},"body":"kak ini desainnya"}}

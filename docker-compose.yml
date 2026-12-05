@@ -1,0 +1,188 @@
+# ============================================================
+# Asisten WhatsApp UMKM Sablon/Konveksi — Docker Compose
+# 4 kontainer: backend (FastAPI) · n8n · MongoDB · WAHA
+# ============================================================
+name: umkm-sablon
+
+# Batasi ukuran log semua container PROJECT INI saja (max 3 file x 10 MB per
+# container). Mekanisme internal Docker per-container — tidak memengaruhi
+# container/volume/image project lain di host yang sama.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # ---------- 1. MongoDB (database) ----------
+  mongodb:
+    image: mongo:7
+    container_name: umkm-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_DB}
+    ports:
+      - "27017:27017" # di-expose untuk akses lokal & seeder
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ping:1})"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *default-logging
+    networks:
+      - umkm-net
+
+  # ---------- 2. WAHA (WhatsApp HTTP API) ----------
+  waha:
+    image: devlikeapro/waha:gows-2026.11.1 # image khusus engine GOWS - image `latest` gabungan punya libvips 0 bytes (GOWS/WEBJS gagal jalan)
+    container_name: umkm-waha
+    restart: unless-stopped
+    environment:
+      # WAHA memiliki server built-in (dashboard + REST API)
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD}
+      # API key untuk akses endpoint WAHA dari n8n/backend
+      WHATSAPP_API_KEY: ${WAHA_API_KEY}
+      # Engine GOWS (implementasi Go): NOWEB/Baileys hanya sehat ~2-3 menit
+      # setelah tiap restart (semua sendText menggantung, "timed out waiting
+      # for message" - issue devlikeapro/waha#1509). WEBJS/Chromium rusak di
+      # image (libnspr4 "file too short") + xvfb gagal start. GOWS: ringan,
+      # tanpa browser, QR pairing stabil.
+      WHATSAPP_DEFAULT_ENGINE: "GOWS"
+      # Teruskan pesan masuk ke webhook n8n (workflow "WAHA -> Backend Bot")
+      WHATSAPP_HOOK_URL: http://n8n:5678/webhook/waha
+      WHATSAPP_HOOK_EVENTS: message
+      # Log sesi WAHA berguna saat debugging. Setelah demo/sehari-hari, ganti ke
+      # "true" agar file log sesi tidak terus menumpuk di volume waha_sessions
+      # (disk host membengkak tanpa ini).
+      WAHA_DISABLE_SESSION_LOGS: "false"
+      # xvfb-run gagal di environment ini (Xvfb tidak bisa start).
+      # Set false agar entrypoint langsung menjalankan `node dist/main` (tanpa xvfb).
+      WAHA_RUN_XVFB: "false"
+    ports:
+      - "3001:3000" # Dashboard WAHA (login via WAHA_DASHBOARD_*) — port 3000 di host dipakai project lain, jadi pakai 3001
+    volumes:
+      - waha_sessions:/app/.sessions
+    healthcheck:
+      # curl & wget di image ini rusak (libnghttp2 korup). Pakai node TCP connect:
+      # sukses saat port 3000 mendengarkan (tanpa perlu auth).
+      test: ["CMD", "node", "-e", "require('net').connect({port:3000,host:'127.0.0.1'}).on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+    networks:
+      - umkm-net
+
+  # ---------- 3. n8n (orchestrator / workflow) ----------
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: umkm-n8n
+    restart: unless-stopped
+    environment:
+      N8N_HOST: 0.0.0.0
+      N8N_PORT: 5678
+      # Alamat services (pakai nama container di dalam network)
+      WAHA_BASE_URL: http://waha:3000
+      BACKEND_BASE_URL: http://backend:8000
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      # n8n baru memblokir $env di node secara default — bot butuh WAHA_API_KEY via $env
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # Retensi riwayat eksekusi n8n (SQLite di volume n8n_data) — TANPA ini,
+      # tiap pesan WA menambah 1 baris riwayat yang tidak pernah terhapus
+      # (disk termasuk vhdx Docker terus membengkak). Prune otomatis:
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168" # jam (7 hari)
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: "5000"
+      GENERIC_TIMEZONE: ${TZ:-Asia/Jakarta}
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "5678:5678" # UI n8n
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      waha:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5678/healthz"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+    networks:
+      - umkm-net
+
+  # ---------- 4. Backend (FastAPI — domain & LLM service) ----------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: umkm-backend
+    restart: unless-stopped
+    environment:
+      MONGO_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/${MONGO_DB}?authSource=admin
+      MONGO_DB: ${MONGO_DB}
+      # LLM via OpenRouter
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      # Key cadangan (dipisah koma) - failover otomatis bila key utama kena limit (app/llm.py)
+      OPENROUTER_API_KEYS: ${OPENROUTER_API_KEYS:-}
+      # Provider cadangan: Inception Labs Mercury (dipakai bila semua key OpenRouter limit)
+      INCEPTION_API_KEY: ${INCEPTION_API_KEY:-}
+      INCEPTION_MODEL: ${INCEPTION_MODEL:-mercury-3}
+      LLM_MODEL: ${LLM_MODEL:-nvidia/nemotron-3-ultra}
+      # URL internal ke WAHA (untuk fitur send/konfirmasi)
+      WAHA_BASE_URL: http://waha:3000
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_SESSION: ${WAHA_SESSION:-default}
+      # Estimasi produksi (FR-07): kapasitas harian + zona waktu
+      DAILY_CAPACITY_PCS: ${DAILY_CAPACITY_PCS:-200}
+      # Retensi file pelanggan: nota PDF/QRIS/desain otomatis dihapus setelah N
+      # hari untuk order yang sudah selesai (order aktif tidak disentuh;
+      # data order tetap di MongoDB). 0 = nonaktif. Lihat app/retention.py.
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      TIMEZONE: ${TZ:-Asia/Jakarta}
+      # Notifikasi owner (FR-14.2): nomor WA owner untuk bukti bayar baru
+      OWNER_WA: ${OWNER_WA:-}
+      # CORS untuk dashboard admin/frontend (dipisah koma)
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      # Invoice/Nota PDF (FR-13): identitas toko + URL backend yang bisa diakses WAHA
+      SHOP_NAME: ${SHOP_NAME:-AI-UMKM}
+      SHOP_PHONE: ${SHOP_PHONE:-}
+      BACKEND_BASE_URL: http://backend:8000
+    ports:
+      - "8000:8000" # REST API untuk web app admin (Next.js)
+    volumes:
+      - invoice_data:/app/data/invoices # nota PDF + gambar QRIS (FR-13)
+      - design_data:/app/data/designs # file desain pelanggan (FR-12)
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    logging: *default-logging
+    networks:
+      - umkm-net
+
+volumes:
+  mongo_data:
+  waha_sessions:
+  n8n_data:
+  invoice_data:
+  design_data:
+
+networks:
+  umkm-net:
+    driver: bridge

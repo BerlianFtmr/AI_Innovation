@@ -1,0 +1,55 @@
+[
+  {
+    "name": "Cetak Rubber + per warna",
+    "applies_to": { "category": "garment" },
+    "print_type": "rubber",
+    "rule_type": "print_surcharge",
+    "add_per_color": 8000,
+    "active": true
+  },
+  {
+    "name": "Setup plate per warna (one-time)",
+    "applies_to": { "category": "garment" },
+    "print_type": "rubber",
+    "rule_type": "setup_fee",
+    "per_color_one_time": 35000,
+    "active": true
+  },
+  {
+    "name": "Cetak DTG flat per piece",
+    "applies_to": { "category": "garment" },
+    "print_type": "dtg",
+    "rule_type": "flat_addon",
+    "flat_addon": 25000,
+    "active": true
+  },
+  {
+    "name": "Diskon 50 pcs",
+    "applies_to": {},
+    "rule_type": "qty_discount",
+    "bracket": [{ "minQty": 50, "discountPct": 5 }],
+    "active": true
+  },
+  {
+    "name": "Diskon 100 pcs",
+    "applies_to": {},
+    "rule_type": "qty_discount",
+    "bracket": [{ "minQty": 100, "discountPct": 10 }],
+    "active": true
+  },
+  {
+    "name": "Diskon 300 pcs",
+    "applies_to": {},
+    "rule_type": "qty_discount",
+    "bracket": [{ "minQty": 300, "discountPct": 15 }],
+    "active": true
+  },
+  {
+    "name": "Express fee (deadline < 7 hari)",
+    "applies_to": {},
+    "rule_type": "express_fee",
+    "trigger": { "leadDaysLt": 7 },
+    "percent_fee": 10,
+    "active": true
+  }
+]

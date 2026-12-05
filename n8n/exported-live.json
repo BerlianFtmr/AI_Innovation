@@ -1,0 +1,197 @@
+{
+    "updatedAt":  "2026-12-05T03:40:35.916Z",
+    "createdAt":  "2026-12-05T03:40:35.916Z",
+    "id":  "6QxA6XWcGg4yXLA6",
+    "name":  "WAHA -\u003e Backend Bot (Sablonsi)",
+    "description":  null,
+    "active":  true,
+    "isArchived":  false,
+    "nodes":  [
+                  {
+                      "parameters":  {
+                                         "httpMethod":  "POST",
+                                         "path":  "waha",
+                                         "responseMode":  "onReceived",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "b3e6a1d0-0000-4000-8000-000000000001",
+                      "name":  "Webhook WAHA",
+                      "type":  "n8n-nodes-base.webhook",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       0,
+                                       0
+                                   ],
+                      "webhookId":  "sablonsi-waha"
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "loose",
+                                                                            "version":  2
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-incoming-only",
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "true",
+                                                                                                    "singleValue":  true
+                                                                                                },
+                                                                                   "leftValue":  "={{ $json.body.payload.fromMe !== true \u0026\u0026 !$json.body.payload.from.includes(\u0027status@broadcast\u0027) \u0026\u0026 !!($json.body.payload.body || \u0027\u0027).trim() }}",
+                                                                                   "rightValue":  ""
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "b3e6a1d0-0000-4000-8000-000000000004",
+                      "name":  "Hanya Pesan Masuk",
+                      "type":  "n8n-nodes-base.filter",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       220,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "http://backend:8000/api/messages",
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{ JSON.stringify({ text: $json.body.payload.body, wa_phone: $json.body.payload.from.split(\u0027@\u0027)[0] }) }}",
+                                         "options":  {
+                                                         "timeout":  40000
+                                                     }
+                                     },
+                      "id":  "b3e6a1d0-0000-4000-8000-000000000002",
+                      "name":  "Proses ke Backend (LLM)",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       440,
+                                       0
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "http://waha:3000/api/sendText",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "X-Api-Key",
+                                                                                         "value":  "={{ $env.WAHA_API_KEY }}"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={{ JSON.stringify({ session: \u0027default\u0027, chatId: $(\u0027Webhook WAHA\u0027).item.json.body.payload.from, text: $json.reply }) }}",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "b3e6a1d0-0000-4000-8000-000000000003",
+                      "name":  "Kirim Balasan via WAHA",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       660,
+                                       0
+                                   ]
+                  }
+              ],
+    "connections":  {
+                        "Webhook WAHA":  {
+                                             "main":  [
+                                                          [
+                                                              {
+                                                                  "node":  "Hanya Pesan Masuk",
+                                                                  "type":  "main",
+                                                                  "index":  0
+                                                              }
+                                                          ]
+                                                      ]
+                                         },
+                        "Hanya Pesan Masuk":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "Proses ke Backend (LLM)",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "Proses ke Backend (LLM)":  {
+                                                        "main":  [
+                                                                     [
+                                                                         {
+                                                                             "node":  "Kirim Balasan via WAHA",
+                                                                             "type":  "main",
+                                                                             "index":  0
+                                                                         }
+                                                                     ]
+                                                                 ]
+                                                    }
+                    },
+    "settings":  {
+                     "executionOrder":  "v1"
+                 },
+    "staticData":  null,
+    "meta":  {
+                 "templateCredsSetupCompleted":  true
+             },
+    "nodeGroups":  [
+
+                   ],
+    "pinData":  {
+
+                },
+    "versionId":  "3172adfc-335b-451f-a0cc-f3693bb8061d",
+    "activeVersionId":  "3172adfc-335b-451f-a0cc-f3693bb8061d",
+    "versionCounter":  1,
+    "triggerCount":  1,
+    "sourceWorkflowId":  null,
+    "tags":  [
+
+             ],
+    "shared":  [
+                   {
+                       "updatedAt":  "2026-12-05T03:40:35.924Z",
+                       "createdAt":  "2026-12-05T03:40:35.924Z",
+                       "role":  "workflow:owner",
+                       "workflowId":  "6QxA6XWcGg4yXLA6",
+                       "projectId":  "XjR9bgicVCf1r96k",
+                       "project":  {
+                                       "updatedAt":  "2026-12-04T16:12:04.251Z",
+                                       "createdAt":  "2026-12-04T16:12:04.251Z",
+                                       "id":  "XjR9bgicVCf1r96k",
+                                       "name":  "Unnamed Project",
+                                       "type":  "personal",
+                                       "icon":  null,
+                                       "description":  null,
+                                       "customTelemetryTags":  [
+
+                                                               ],
+                                       "creatorId":  "2f040930-9111-45b3-84a5-55681cf3e21b"
+                                   }
+                   }
+               ],
+    "versionMetadata":  {
+                            "name":  null,
+                            "description":  null
+                        }
+}

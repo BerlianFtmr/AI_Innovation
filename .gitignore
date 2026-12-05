@@ -1,0 +1,89 @@
+# ============================================================
+# .gitignore — Asisten WhatsApp UMKM Sablon/Konveksi
+# Mencakup: Python, Node.js (Next.js), Docker, env & IDE
+# ============================================================
+
+# ---------- Environment & Secret ----------
+.env
+.env.*
+!.env.example
+*.local
+*.secret
+
+# ---------- Python (backend) ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+.python-version
+.tox/
+pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ds_store
+
+# ---------- Node.js / Next.js (frontend) ----------
+node_modules/
+.pnp
+.pnp.js
+.yarn/install-state.gz
+.cache/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.vercel/
+
+# ---------- Docker ----------
+docker-compose.override.yml
+*.pid
+
+# ---------- Artefak lokal (jangan ikut git) ----------
+# DB sqlite hasil inspeksi n8n (scripts/db.sqlite*) bisa berisi kredensial
+# terenkripsi; file "query" adalah sisa output debugging WSL.
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+query
+
+# ---------- Logs ----------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------- IDE / OS ----------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
+# ---------- Dokumen/frasa internal (opsional) ----------
+# Hapus komentar ini bila tidak ingin melacak catatan internal
+# docs/2026-*.md

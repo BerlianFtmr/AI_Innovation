@@ -1,0 +1,17 @@
+{
+  "id": "evt_test_regcheck",
+  "timestamp": 1796456000,
+  "event": "message",
+  "session": "default",
+  "payload": {
+    "id": "false_10000000000@lid_REGCHECK1",
+    "timestamp": 1796456000,
+    "from": "10000000000@lid",
+    "fromMe": false,
+    "source": "app",
+    "body": null,
+    "to": null,
+    "participant": null,
+    "hasMedia": false
+  }
+}

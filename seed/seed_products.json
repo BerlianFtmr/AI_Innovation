@@ -1,0 +1,56 @@
+[
+  {
+    "sku": "KAOS-24S",
+    "name": "Kaos Cotton Combed 24s",
+    "category": "garment",
+    "size_type": ["S", "M", "L", "XL", "XXL"],
+    "base_price_per_piece": 28000,
+    "active": true,
+    "description": "Kaos katun combed 24s, bahan standar untuk sablon."
+  },
+  {
+    "sku": "KAOS-30S",
+    "name": "Kaos Cotton Combed 30s",
+    "category": "garment",
+    "size_type": ["S", "M", "L", "XL", "XXL"],
+    "base_price_per_piece": 32000,
+    "active": true,
+    "description": "Kaos katun combed 30s, lebih halus dan adem."
+  },
+  {
+    "sku": "KAOS-40S",
+    "name": "Kaos Cotton Combed 40s",
+    "category": "garment",
+    "size_type": ["S", "M", "L", "XL", "XXL"],
+    "base_price_per_piece": 38000,
+    "active": true,
+    "description": "Kaos katun combed 40s, kualitas premium."
+  },
+  {
+    "sku": "POLO-PIQUE",
+    "name": "Polo Pique",
+    "category": "garment",
+    "size_type": ["M", "L", "XL", "XXL", "3L"],
+    "base_price_per_piece": 45000,
+    "active": true,
+    "description": "Polo bahan pique, cocok untuk seragam/event."
+  },
+  {
+    "sku": "HOODIE-FL",
+    "name": "Hoodie Fleece",
+    "category": "garment",
+    "size_type": ["S", "M", "L", "XL", "XXL"],
+    "base_price_per_piece": 85000,
+    "active": true,
+    "description": "Hoodie fleece tebal, untuk merchandise musim dingin/outing."
+  },
+  {
+    "sku": "TOTE-CANVAS",
+    "name": "Tote Bag Canvas",
+    "category": "non-garment",
+    "size_type": ["ONE"],
+    "base_price_per_piece": 18000,
+    "active": true,
+    "description": "Tote bag kanvas untuk souvenir & promosi."
+  }
+]

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "*": {
+      "*": "allow"
+    }
+  },
+  "mcp": {
+    "timeout": {
+      "startup": 90000,
+      "catalog": 60000,
+      "execution": 300000
+    },
+    "servers": {
+      "perplexity": {
+        "type": "local",
+        "command": ["H:\\ompai\\PARA\\.mcp-servers\\perplexity-web-api-mcp.exe"],
+        "environment": {
+          "PERPLEXITY_SESSION_TOKEN": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..UgyJ4RRTs3KDft9E.BxCh91TP754sJy6zlYCoCTdjz17tFuTTo45hQZ9gplhvf3P12cobh4mGY6Zxdk3HRJHSge4oxbPCSAkbb8SqGWBgAa1QvvqUb6BTq8yWDxVv4yy0MsmK7avWaq46nMPVvYrf_WFvadT4srhtUnjEnwX5ckWIIcM06M679WqKraygaQyWrnLkfe0kxIaFD4aZ85fxJ33LbHTt7ONSooNRJ1_zqOXH7YZX1zk9eyDAJxmKH4K8eofDuv7mDy1krw4.vZ3yaiNNVjAbENHbcQoXwg",
+          "PERPLEXITY_CSRF_TOKEN": "31f9fb0de77bedfac69392c03781a06f8301afa26506af2b8320e340691005ed%7C31f10722ddbede4e77c1c8f7e14f109f39ba6a80dab871026f8d4b6acadc57b9"
+        }
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": ["npx", "-y", "chrome-devtools-mcp@latest"]
+      },
+      "exa": {
+        "type": "remote",
+        "url": "https://mcp.exa.ai/mcp?exaApiKey=e7d1077f-3c4d-4cf7-b95d-3adc48f2f86e&tools=web_search_exa,web_search_advanced_exa,get_code_context_exa,crawling_exa,company_research_exa,people_search_exa,deep_researcher_start,deep_researcher_check"
+      },
+      "notion": {
+        "type": "remote",
+        "url": "https://mcp.notion.com/mcp"
+      },
+      "colab-mcp": {
+        "type": "local",
+        "command": ["uvx", "git+https://github.com/googlecolab/colab-mcp"],
+        "timeout": {
+          "startup": 120000,
+          "catalog": 60000,
+          "execution": 300000
+        }
+      }
+    }
+  }
+}
