@@ -196,6 +196,12 @@ services:
       # dashboard menampilkan data REAL dari domain publik sekalipun; backend
       # tetap tidak pernah ekspos langsung.
       API_INTERNAL_BASE: http://backend:8000
+      # Login admin single-owner (kredensial + HMAC sesi). Diisi dari .env root.
+      # Tanpa ini: route login menolak 503 "login belum dikonfigurasi" —
+      # SENGAJA tidak ada nilai default/password bawaan (blueprint §0.7).
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD_SHA256: ${ADMIN_PASSWORD_SHA256:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
       NODE_ENV: production
     ports:
       - "3002:3000"
