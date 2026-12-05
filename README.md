@@ -1,4 +1,4 @@
-# 🧢 Sablonsi — Asisten WhatsApp Pesanan Sablon (AI-Powered)
+# 🧢 UMKM-ASIST — Asisten WhatsApp Pesanan Sablon (AI-Powered)
 
 > **Asisten WhatsApp berbasis AI/LLM yang menjadi "resepsionis" pesanan untuk UMKM sablon/konveksi.**
 > Bot menangani percakapan pelanggan (konsultasi & pemesanan), menyusun pesanan terstruktur, dan meneruskannya ke dashboard admin untuk disetujui — sehingga pemilik usaha fokus produksi, bukan membalas chat.
@@ -443,6 +443,6 @@ Alur pembayaran:
 
 <div align="center">
 
-**Sablonsi** — dibangun untuk Jogja AI Innovation Sprint 2026 🚀
+**UMKM-ASIST** — dibangun untuk Jogja AI Innovation Sprint 2026 🚀
 
 </div>
