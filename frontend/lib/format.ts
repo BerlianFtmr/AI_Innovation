@@ -11,7 +11,8 @@ export function formatRupiah(n: number): string {
 /** 10 Apr 2026 */
 export function formatTanggal(iso: string): string {
   if (!iso || iso === "-") return "-";
-  const d = new Date(iso);
+  // string "yyyy-mm-dd" (tanpa jam) di-parse JS sebagai UTC — paksa lokal agar tidak geser sehari
+  const d = new Date(iso.includes("T") ? iso : `${iso}T00:00:00`);
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 

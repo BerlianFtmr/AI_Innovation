@@ -18,7 +18,7 @@ export const ORDERS: Order[] = [
     ],
     subtotal: 3_120_000,
     deadline: "2026-04-25",
-    estimate: "2026-04-22",
+    estimate: null, // estimasi dihitung saat ACC (FR-07)
   },
   {
     id: "ORD-0011",
@@ -32,7 +32,7 @@ export const ORDERS: Order[] = [
     ],
     subtotal: 6_600_000,
     deadline: "2026-05-02",
-    estimate: "2026-04-29",
+    estimate: null, // estimasi dihitung saat ACC (FR-07)
   },
   {
     id: "ORD-0010",
@@ -91,7 +91,7 @@ export const ORDERS: Order[] = [
     ],
     subtotal: 1_050_000,
     deadline: "2026-04-28",
-    estimate: "2026-04-25",
+    estimate: null, // estimasi dihitung saat ACC (FR-07)
   },
 ];
 
@@ -134,40 +134,86 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
-export const CUSTOMERS: Customer[] = [
-  { id: "CUS-01", name: "Putri Ayu", phone: "0896-1234-5678", orderCount: 1, totalSpent: 660_000, lastOrderAt: "2026-04-12", status: "active" },
-  { id: "CUS-02", name: "Dewi Lestari", phone: "0857-1122-3344", orderCount: 1, totalSpent: 6_600_000, lastOrderAt: "2026-04-11", status: "active" },
-  { id: "CUS-03", name: "Rizky Pratama", phone: "0812-3456-7890", orderCount: 1, totalSpent: 3_120_000, lastOrderAt: "2026-04-10", status: "active" },
-  { id: "CUS-04", name: "Kedai Kopi Senja", phone: "0812-7788-9900", orderCount: 1, totalSpent: 1_050_000, lastOrderAt: "2026-04-09", status: "active" },
-  { id: "CUS-05", name: "Klub Futsal Garuda", phone: "0821-9988-7766", orderCount: 1, totalSpent: 1_710_000, lastOrderAt: "2026-04-06", status: "active" },
-  { id: "CUS-06", name: "Andi Saputra", phone: "0878-2233-4455", orderCount: 1, totalSpent: 225_000, lastOrderAt: "2026-04-05", status: "new" },
-  { id: "CUS-07", name: "SMA Negeri 3", phone: "0811-4455-6677", orderCount: 1, totalSpent: 8_640_000, lastOrderAt: "2026-04-02", status: "active" },
-  { id: "CUS-08", name: "Sanggar Wayang Budaya", phone: "0813-5566-7788", orderCount: 1, totalSpent: 3_900_000, lastOrderAt: "2026-03-30", status: "new" },
-];
+/**
+ * Pelanggan DITURUNKAN dari ORDERS (sumber tunggal) — mencerminkan alur asli:
+ * bot upsert profil pelanggan per nomor WA setiap ada pesanan (lihat MONGODB-SCHEMA §2),
+ * lalu menu Pelanggan menampilkan agregatnya.
+ *
+ * - orderCount = semua pesanan (termasuk yang ditolak — tetap interaksi)
+ * - totalSpent = hanya pesanan non-rejected
+ * - status     = "active" jika sudah pernah transaksi sukses (accepted/done), selain itu "new"
+ */
+export const CUSTOMERS: Customer[] = (() => {
+  const byPhone = new Map<
+    string,
+    { name: string; phone: string; count: number; spent: number; last: string; hasSuccess: boolean }
+  >();
+  for (const o of [...ORDERS].sort((a, b) => b.enteredAt.localeCompare(a.enteredAt))) {
+    const c = byPhone.get(o.customerPhone);
+    if (c) {
+      c.count += 1;
+      if (o.status !== "rejected") c.spent += o.subtotal;
+      if (o.status === "accepted" || o.status === "done") c.hasSuccess = true;
+      if (o.enteredAt > c.last) {
+        c.last = o.enteredAt;
+        c.name = o.customerName;
+      }
+    } else {
+      byPhone.set(o.customerPhone, {
+        name: o.customerName,
+        phone: o.customerPhone,
+        count: 1,
+        spent: o.status === "rejected" ? 0 : o.subtotal,
+        last: o.enteredAt,
+        hasSuccess: o.status === "accepted" || o.status === "done",
+      });
+    }
+  }
+  return [...byPhone.values()]
+    .sort((a, b) => b.last.localeCompare(a.last))
+    .map((c, i) => ({
+      id: `CUS-${String(i + 1).padStart(2, "0")}`,
+      name: c.name,
+      phone: c.phone,
+      orderCount: c.count,
+      totalSpent: c.spent,
+      lastOrderAt: c.last,
+      status: (c.hasSuccess ? "active" : "new") as Customer["status"],
+    }));
+})();
 
 /* ---------- Dashboard ---------- */
 
-export const DASHBOARD_KPI = {
-  baru: 3,
-  pending: 8,
-  selesai: 24,
-  pendapatan: 12_450_000,
-};
-
-export const RECENT_ORDERS: RecentOrder[] = [
-  { id: "ORD-0012", customer: "Rizky Pratama", customerType: "Kaos Cotton Combed 30s", date: "2026-04-10", status: "pending", total: 3_120_000 },
-  { id: "ORD-0011", customer: "Dewi Lestari", customerType: "Hoodie Fleece", date: "2026-04-11", status: "new", total: 6_600_000 },
-  { id: "ORD-0010", customer: "Klub Futsal Garuda", customerType: "Kaos Dry-Fit", date: "2026-04-06", status: "accepted", total: 1_710_000 },
-  { id: "ORD-0009", customer: "Sanggar Wayang Budaya", customerType: "Kaos Cotton Combed 24s", date: "2026-03-30", status: "done", total: 3_900_000 },
-  { id: "ORD-0008", customer: "Andi Saputra", customerType: "Totebag Kanvas", date: "2026-04-05", status: "rejected", total: 225_000 },
-];
-
 /**
- * Label waktu demo untuk feed Pesanan Masuk (key = order id).
- * Pesanan Masuk menampilkan order berstatus `new`/`pending` (belum di-ACC/REJECT).
+ * KPI dashboard DITURUNKAN dari ORDERS (sumber tunggal) — konsisten dengan alur asli,
+ * di mana angka-angka ini adalah agregasi dari koleksi `orders` di database.
+ *
+ * - baru       = pesanan belum dibuka owner (status `new`)
+ * - pending    = sudah dibuka tapi belum diputuskan
+ * - selesai    = pesanan berstatus `done`
+ * - pendapatan = Σ subtotal pesanan yang sudah di-ACC (accepted + done)
  */
-export const INCOMING_LABELS: Record<string, string> = {
-  "ORD-0012": "8 menit yang lalu",
-  "ORD-0011": "1 jam yang lalu",
-  "ORD-0007": "3 jam yang lalu",
+export const DASHBOARD_KPI = {
+  baru: ORDERS.filter((o) => o.status === "new").length,
+  pending: ORDERS.filter((o) => o.status === "pending").length,
+  selesai: ORDERS.filter((o) => o.status === "done").length,
+  pendapatan: ORDERS.filter((o) => o.status === "accepted" || o.status === "done").reduce(
+    (sum, o) => sum + o.subtotal,
+    0,
+  ),
 };
+
+/** 5 pesanan terbaru (urut tanggal masuk, terbaru dulu) — turunan ORDERS */
+export const RECENT_ORDERS: RecentOrder[] = [...ORDERS]
+  .sort((a, b) => b.enteredAt.localeCompare(a.enteredAt))
+  .slice(0, 5)
+  .map((o) => ({
+    id: o.id,
+    customer: o.customerName,
+    customerType: o.items[0]?.product ?? "-",
+    date: o.enteredAt,
+    status: o.status,
+    total: o.subtotal,
+  }));
+
+

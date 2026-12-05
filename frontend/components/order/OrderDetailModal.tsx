@@ -1,9 +1,12 @@
 "use client";
 
+import { FileText, ImageOff } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import StatusBadge from "@/components/ui/StatusBadge";
 import type { Order } from "@/lib/types";
 import { formatRupiah, formatTanggal } from "@/lib/format";
+import { productImageFor } from "@/lib/products";
+import { lewatDeadline } from "@/lib/estimasi";
 
 interface Props {
   order: Order | null;
@@ -11,13 +14,15 @@ interface Props {
   /** Jika disediakan, tombol ACC/REJECT tampil untuk order yang belum diputuskan (new/pending) */
   onAcc?: (id: string) => void;
   onReject?: (order: Order) => void;
+  /** Jika disediakan, tombol "Lihat Nota & QRIS" tampil untuk order accepted/done */
+  onLihatNota?: (order: Order) => void;
 }
 
 /**
  * Modal detail pesanan — dipakai bersama oleh halaman
  * Pesanan Masuk & Orderan (keputusan: Detail = modal, bukan pindah halaman).
  */
-export default function OrderDetailModal({ order, onClose, onAcc, onReject }: Props) {
+export default function OrderDetailModal({ order, onClose, onAcc, onReject, onLihatNota }: Props) {
   if (!order) return null;
   const actionable = (order.status === "new" || order.status === "pending") && onAcc && onReject;
 
@@ -32,16 +37,32 @@ export default function OrderDetailModal({ order, onClose, onAcc, onReject }: Pr
           <StatusBadge status={order.status} />
         </div>
 
-        <div className="rounded-[10px] bg-surface-warm p-3">
+        <div className="flex flex-col gap-2.5 rounded-[10px] bg-surface-warm p-3">
           {order.items.map((it, i) => (
-            <p key={i} className={i > 0 ? "mt-1.5" : ""}>
-              <span className="font-semibold text-ink">{it.product}</span>
-              <span className="text-ink-muted">
-                {" "}
-                — {it.color} · {it.size} ×{it.qty}
-                {!it.hasDesign && " · Tanpa desain"}
-              </span>
-            </p>
+            <div key={i} className="flex items-center gap-2.5">
+              {it.hasDesign ? (
+                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-line-strong">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={productImageFor(it.product) ?? "/products/kaos.svg"}
+                    alt={it.product}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-maroon-soft">
+                  <ImageOff className="h-4 w-4 text-maroon-muted" strokeWidth={1.75} />
+                </div>
+              )}
+              <p>
+                <span className="font-semibold text-ink">{it.product}</span>
+                <span className="text-ink-muted">
+                  {" "}
+                  — {it.color} · {it.size} ×{it.qty}
+                  {!it.hasDesign && " · Tanpa desain"}
+                </span>
+              </p>
+            </div>
           ))}
         </div>
 
@@ -65,6 +86,26 @@ export default function OrderDetailModal({ order, onClose, onAcc, onReject }: Pr
             <p className="font-mono font-bold text-maroon">{formatRupiah(order.subtotal)}</p>
           </div>
         </div>
+
+        {lewatDeadline(order) && (
+          <div className="rounded-[10px] border border-danger-soft bg-danger-alert-bg px-3 py-2">
+            <p className="text-[10.5px] leading-relaxed text-danger">
+              ⚠ Estimasi selesai ({formatTanggal(order.estimate!)}) melewati deadline —
+              tawarkan tanggal realistis ke pelanggan (FR-07.2).
+            </p>
+          </div>
+        )}
+
+        {(order.status === "accepted" || order.status === "done") && onLihatNota && (
+          <button
+            type="button"
+            onClick={() => onLihatNota(order)}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] border border-line-strong bg-surface text-xs font-semibold text-maroon hover:bg-maroon-soft"
+          >
+            <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Lihat Nota & QRIS
+          </button>
+        )}
 
         {order.rejectReason && (
           <div className="rounded-xl border border-danger-alert-border bg-danger-alert-bg px-3.5 py-2.5">

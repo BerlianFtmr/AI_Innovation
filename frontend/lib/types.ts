@@ -38,6 +38,8 @@ export interface Product {
   printCostPerUnit: number;
   dailyCapacity: number;
   active: boolean;
+  /** Gambar produk (data URL dari upload owner; fallback ke aset SVG bawaan) */
+  image?: string;
 }
 
 export interface Customer {

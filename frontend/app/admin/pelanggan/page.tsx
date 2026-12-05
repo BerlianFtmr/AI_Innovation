@@ -5,14 +5,19 @@ import { Search } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import Modal from "@/components/ui/Modal";
 import { CUSTOMERS, ORDERS } from "@/lib/mock/data";
-import type { Customer } from "@/lib/types";
 import { formatRupiah, formatTanggal, initialsOf } from "@/lib/format";
 import StatusBadge from "@/components/ui/StatusBadge";
+import OrderDetailModal from "@/components/order/OrderDetailModal";
 import RelativeTime from "@/components/ui/RelativeTime";
+import { ChevronRight } from "lucide-react";
+import type { Customer, Order } from "@/lib/types";
 
 export default function PelangganPage() {
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<Customer | null>(null);
+  // Detail order yang dibuka dari riwayat pesanan pelanggan (read-only, tanpa aksi ACC/REJECT
+  // agar semantik is_seen tetap milik alur inbox di halaman Orderan)
+  const [orderDetail, setOrderDetail] = useState<Order | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -28,7 +33,7 @@ export default function PelangganPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Pelanggan" subtitle="Semua pelanggan Elnoss" />
+      <PageHeader title="Pelanggan" subtitle="Semua pelanggan Sablonku" />
 
       {/* Toolbar: pencarian + counter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -180,6 +185,9 @@ export default function PelangganPage() {
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-muted">
                 Riwayat pesanan
               </p>
+              <p className="-mt-1.5 mb-2 text-[10px] text-ink-caption">
+                Klik pesanan untuk melihat detail lengkap.
+              </p>
               {history.length === 0 ? (
                 <p className="rounded-[10px] border border-dashed border-line-strong p-4 text-center text-ink-muted">
                   Belum ada pesanan tercatat.
@@ -187,9 +195,12 @@ export default function PelangganPage() {
               ) : (
                 <div className="flex flex-col gap-2">
                   {history.map((o) => (
-                    <div
+                    <button
                       key={o.id}
-                      className="flex items-center justify-between rounded-[10px] bg-surface-warm p-3"
+                      type="button"
+                      onClick={() => setOrderDetail(o)}
+                      title={`Lihat detail ${o.id}`}
+                      className="flex w-full items-center justify-between rounded-[10px] bg-surface-warm p-3 text-left transition-colors hover:bg-maroon-soft"
                     >
                       <div>
                         <p className="font-mono text-xs font-bold text-maroon-muted">{o.id}</p>
@@ -202,8 +213,9 @@ export default function PelangganPage() {
                         <p className="font-mono text-xs font-bold text-ink">
                           {formatRupiah(o.subtotal)}
                         </p>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-caption" strokeWidth={2} />
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -211,6 +223,8 @@ export default function PelangganPage() {
           </div>
         )}
       </Modal>
+      {/* Modal detail order — dibuka dari riwayat pesanan pelanggan (read-only) */}
+      <OrderDetailModal order={orderDetail} onClose={() => setOrderDetail(null)} />
     </div>
   );
 }
