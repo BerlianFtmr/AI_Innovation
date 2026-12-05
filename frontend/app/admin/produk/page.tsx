@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ImageOff, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ImagePlus, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import Modal from "@/components/ui/Modal";
 import { PRODUCTS } from "@/lib/mock/data";
 import type { Product, ProductCategory } from "@/lib/types";
 import { formatRupiah } from "@/lib/format";
+import { productImageFor } from "@/lib/products";
 
 type Tab = "Semua" | ProductCategory;
 const TABS: Tab[] = ["Semua", "Kaos", "Hoodie", "Aksesori"];
@@ -21,6 +22,7 @@ const EMPTY_FORM = {
   printCostPerUnit: 0,
   dailyCapacity: 0,
   active: true,
+  image: null as string | null,
 };
 
 export default function ProdukPage() {
@@ -31,7 +33,9 @@ export default function ProdukPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(
     () =>
@@ -52,6 +56,7 @@ export default function ProdukPage() {
   const openTambah = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setFileName(null);
     setFormOpen(true);
   };
 
@@ -67,13 +72,33 @@ export default function ProdukPage() {
       printCostPerUnit: p.printCostPerUnit,
       dailyCapacity: p.dailyCapacity,
       active: p.active,
+      image: p.image ?? null,
     });
+    setFileName(null);
     setFormOpen(true);
+  };
+
+  /** Baca file gambar terpilih sebagai data URL (upload backend menyusul) */
+  const onPickFile = (file: File | undefined) => {
+    if (!file) return;
+    setFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => setForm((f) => ({ ...f, image: String(reader.result) }));
+    reader.readAsDataURL(file);
+  };
+
+  /** ID baru = suffix numerik tertinggi + 1 (aman dari duplikat setelah hapus produk) */
+  const nextId = () => {
+    const max = products.reduce((m, p) => {
+      const n = Number(p.id.replace(/^PRD-/, ""));
+      return Number.isFinite(n) && n > m ? n : m;
+    }, 0);
+    return `PRD-${String(max + 1).padStart(3, "0")}`;
   };
 
   const save = () => {
     const data: Product = {
-      id: editing?.id ?? `PRD-${String(products.length + 1).padStart(3, "0")}`,
+      id: editing?.id ?? nextId(),
       name: form.name.trim() || "Produk Baru",
       category: form.category,
       description: form.description.trim(),
@@ -83,6 +108,7 @@ export default function ProdukPage() {
       printCostPerUnit: Number(form.printCostPerUnit) || 0,
       dailyCapacity: Number(form.dailyCapacity) || 0,
       active: form.active,
+      image: form.image ?? undefined,
     };
     setProducts((prev) =>
       editing ? prev.map((p) => (p.id === editing.id ? data : p)) : [...prev, data],
@@ -104,7 +130,7 @@ export default function ProdukPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Produk"
-        subtitle="Katalog sablon Elnoss"
+        subtitle="Katalog sablon Sablonku"
         right={
           <button
             type="button"
@@ -177,7 +203,12 @@ export default function ProdukPage() {
           >
             {/* Header gambar */}
             <div className="relative flex h-[210px] items-center justify-center bg-[#EAE6DF]">
-              <ImageOff className="h-8 w-8 text-maroon-muted/40" strokeWidth={1.5} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={p.image ?? productImageFor(p.name) ?? "/products/kaos.svg"}
+                alt={p.name}
+                className="h-full w-full object-cover"
+              />
               <span
                 className={`absolute right-3 top-3 inline-flex h-[22px] items-center rounded-full px-2.5 text-[10px] font-bold shadow-float ${
                   p.active ? "bg-surface text-maroon" : "bg-surface-muted text-ink-secondary"
@@ -261,6 +292,11 @@ export default function ProdukPage() {
             </div>
           </div>
         ))}
+        {filtered.length === 0 && (
+          <p className="col-span-full rounded-2xl border border-dashed border-line-strong bg-surface p-10 text-center text-xs text-ink-muted">
+            Tidak ada produk yang cocok dengan filter.
+          </p>
+        )}
       </div>
 
       {/* Modal tambah/edit produk */}
@@ -279,6 +315,55 @@ export default function ProdukPage() {
               className={inputCls}
               placeholder="Kaos Cotton Combed 30s"
             />
+          </div>
+          <div className="col-span-2">
+            <label className={labelCls}>Gambar produk</label>
+            <div className="flex items-center gap-3 rounded-[10px] border border-dashed border-line-strong bg-surface-warm p-2.5">
+              {form.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={form.image}
+                  alt="Preview gambar produk"
+                  className="h-12 w-12 shrink-0 rounded-lg border border-line object-cover"
+                />
+              ) : (
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-line bg-surface">
+                  <ImagePlus className="h-4 w-4 text-maroon-muted" strokeWidth={1.75} />
+                </div>
+              )}
+              <p className="min-w-0 flex-1 truncate text-[11px] text-ink-secondary">
+                {fileName ?? (form.image ? "Gambar tersimpan" : "Belum ada file dipilih (PNG/JPG)")}
+              </p>
+              {form.image && (
+                <button
+                  type="button"
+                  aria-label="Hapus gambar"
+                  onClick={() => {
+                    setForm({ ...form, image: null });
+                    setFileName(null);
+                    if (fileInputRef.current) fileInputRef.current.value = "";
+                  }}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-canvas"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border border-maroon bg-surface px-3 text-[11px] font-semibold text-maroon hover:bg-maroon-soft"
+              >
+                <Upload className="h-3 w-3" strokeWidth={2} />
+                Pilih File
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => onPickFile(e.target.files?.[0])}
+              />
+            </div>
           </div>
           <div>
             <label className={labelCls}>Kategori</label>
