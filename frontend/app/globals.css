@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/* ============================================================
+   ELNOSS DESIGN TOKENS (Tailwind v4 — @theme)
+   Sumber: spek DESAIN-*-SPEC.md di vault Obsidian
+   ============================================================ */
+@theme {
+  /* Brand maroon */
+  --color-maroon: #800000;
+  --color-maroon-dark: #660000;
+  --color-maroon-muted: #9E2A2B;
+  --color-maroon-tint: #9A2626;
+  --color-maroon-soft: #F7E8E8;
+
+  /* Permukaan / latar */
+  --color-canvas: #FAF5EE;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EFECE6;
+  --color-surface-warm: #FAF7F2;
+  --color-button-warm: #FAF6F0;
+  --color-table-header: #EFE9E1;
+  --color-banner: #F2ECE6;
+
+  /* Garis (border) */
+  --color-line: #EFEAE4;
+  --color-line-strong: #EAE4DD;
+  --color-line-soft: #F3EFEA;
+
+  /* Teks */
+  --color-ink: #2D2420;
+  --color-ink-secondary: #6E665F;
+  --color-ink-muted: #8C837C;
+  --color-ink-caption: #9E968F;
+  --color-ink-soft: #5C534E;
+  --color-ink-strong: #4A423D;
+
+  /* Status order (halaman Orderan) */
+  --color-pending-bg: #FBE7A1;
+  --color-pending-fg: #92400E;
+  --color-approved: #A91D22;
+  --color-done: #23864E;
+  --color-rejected-bg: #FEE2E2;
+  --color-rejected-fg: #DC2626;
+
+  /* Pembayaran */
+  --color-paywait-bg: #FEF3C7;
+  --color-paywait-fg: #92400E;
+
+  /* Aksi */
+  --color-success: #1B7A43;
+  --color-success-bg: #E6F4EA;
+  --color-success-fg: #15803D;
+  --color-danger: #DC2626;
+  --color-danger-soft: #F5B7B7;
+  --color-danger-strong: #F87171;
+  --color-danger-alert-bg: #FEF2F2;
+  --color-danger-alert-border: #FECACA;
+
+  /* Status soft (Dashboard) */
+  --color-warn-bg: #FBF0DF;
+  --color-warn-fg: #B45309;
+
+  /* Bayangan */
+  --shadow-card: 0 2px 10px -2px rgb(45 36 32 / 0.04);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.08);
+}
+
+@theme inline {
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anton), sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+}

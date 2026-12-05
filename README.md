@@ -192,7 +192,15 @@ Stack lengkap (database & lainnya) berjalan via **Docker Compose** dengan **4 ko
 | 3 | `n8n` | `n8nio/n8n:latest` | `5678` | Orchestrator workflow |
 | 4 | `backend` | build dari `./backend` | `8000` | FastAPI (logika domain) |
 
-> ℹ️ Frontend Next.js **tidak termasuk** 4 kontainer ini — jalankan terpisah (lokal/Vercel) dan arahkan ke `http://localhost:8000`.
+> ℹ️ Frontend Next.js **tidak termasuk** 4 kontainer ini — jalankan terpisah (lokal/Vercel):
+>
+> ```bash
+> cd frontend
+> npm install
+> npm run dev          # → http://localhost:3000/admin
+> ```
+>
+> Frontend mengarah ke API backend di `http://localhost:8000` (belum tersambung — saat ini memakai data contoh dari spek desain).
 > 📄 Nota PDF & gambar QRIS tersimpan persist di volume Docker `invoice_data` (`/app/data/invoices`).
 
 ### Prasyarat
@@ -369,6 +377,10 @@ AI-innovation/
 ├── n8n/
 │   ├── workflow-waha-backend.json   # Workflow siap impor
 │   └── README-WORKFLOW.md
+├── frontend/                  # Web Admin Next.js (App Router + Tailwind v4)
+│   ├── app/admin/             # Dashboard, Pesanan Masuk, Orderan, Produk, Pelanggan, Nota
+│   ├── components/            # Sidebar, TopbarPill, OrderCard, Modal, badge, dsb.
+│   └── lib/                   # Design tokens, formatter, data contoh (mock)
 ├── seed/
 │   ├── seed_products.json    # Katalog dummy (6 produk)
 │   ├── seed_rules.json       # Aturan harga (7 aturan)
