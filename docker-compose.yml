@@ -192,9 +192,9 @@ services:
     environment:
       # Alamat backend dari sisi SERVER Next.js (BFF) — nama service di network
       # compose, dievaluasi RUNTIME (bukan di-inline saat build).
-      # CATATAN: dashboard admin di browser owner tetap memanggil
-      # http://localhost:8000 (NEXT_PUBLIC_API_BASE, ter-inline saat build;
-      # default) — cukup di-host, tidak lewat tunnel publik.
+      # SEMUA panggilan API dashboard lewat proxy /bff (route handler FE), jadi
+      # dashboard menampilkan data REAL dari domain publik sekalipun; backend
+      # tetap tidak pernah ekspos langsung.
       API_INTERNAL_BASE: http://backend:8000
       NODE_ENV: production
     ports:
