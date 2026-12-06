@@ -14,8 +14,26 @@ from app.config import settings
 
 def _chat_id(wa_phone: str) -> str:
     """Nomor WA → chatId WAHA (format `628xxx@c.us`)."""
-    digits = re.sub(r"\D", "", wa_phone or "")
+    digits = normalize_wa(wa_phone)
     return f"{digits}@c.us" if digits else ""
+
+
+def normalize_wa(wa_phone: str | None) -> str:
+    """Bersihkan nomor/JID WhatsApp → digit polos (sumber: WAHA/GOWS webhook).
+
+    Menangani semua bentuk yang pernah terlihat:
+      - `628xxx` polos (order lempar manual)
+      - `628xxx:69` — JID GOWS dengan **device suffix** `:NN` (bug 6 Des 2026:
+        suffix ikut terbaca digit sehingga WA ACC terkirim ke nomor salah dan
+        WAHA menolak `recipient is not on WhatsApp`)
+      - `628xxx@c.us` / `628xxx:69@c.us` / `628xxx@s.whatsapp.net`
+      - `+62…`, spasi, dash
+    Return `""` bila tidak ada digit sama sekali.
+    """
+    raw = (wa_phone or "").strip()
+    raw = raw.split("@", 1)[0]  # buang domain JID (@c.us, @s.whatsapp.net, @lid)
+    raw = raw.split(":", 1)[0]  # buang suffix device GOWS (:NN)
+    return re.sub(r"\D", "", raw)
 
 
 def _headers() -> dict:

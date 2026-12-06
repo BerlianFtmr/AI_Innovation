@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from app.config import settings
 from app.dialog import attach_design
 from app.models import DesignFile
+from app.notify import normalize_wa
 
 router = APIRouter(prefix="/api")
 
@@ -70,7 +71,8 @@ async def upload_design(
         url=f"/api/designs/{saved_name}",
         note=caption or "",
     )
-    return attach_design(wa_phone, design)
+    # Normalisasi nomor — form WAHA bisa memuat JID GOWS `628xxx:69` (bug 6 Des).
+    return attach_design(normalize_wa(wa_phone), design)
 
 
 @router.get("/designs/{name}")

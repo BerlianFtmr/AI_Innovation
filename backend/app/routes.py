@@ -229,8 +229,10 @@ def send_message(payload: MessageIn):
     """Terima satu pesan → update sesi percakapan → intent + balasan + state.
 
     Sesi disimpan per `wa_phone`; parameter pesanan terakumulasi antar-pesan.
+    `wa_phone` dinormalkan di hulu (JID GOWS `628xxx:69` → `628xxx`) agar
+    sesi, order, dan pengiriman WA memakai nomor yang konsisten (bug 6 Des).
     """
-    return dialog.handle_message(payload.text, payload.wa_phone)
+    return dialog.handle_message(payload.text, notify.normalize_wa(payload.wa_phone))
 
 
 class DesignAttachment(BaseModel):
@@ -251,7 +253,7 @@ def attach_design(wa_phone: str, payload: DesignAttachment):
         size_bytes=payload.size_bytes,
         url=payload.url,
     )
-    return dialog.attach_design(wa_phone, design)
+    return dialog.attach_design(notify.normalize_wa(wa_phone), design)
 
 
 # ---------------------------------------------------------------
@@ -259,7 +261,7 @@ def attach_design(wa_phone: str, payload: DesignAttachment):
 # ---------------------------------------------------------------
 @router.get("/sessions/{wa_phone}")
 def get_dialog_session(wa_phone: str):
-    doc = dialog.get_session(wa_phone)
+    doc = dialog.get_session(notify.normalize_wa(wa_phone))
     if not doc:
         raise HTTPException(404, "Sesi tidak ditemukan")
     return _serialize(doc)
@@ -268,6 +270,7 @@ def get_dialog_session(wa_phone: str):
 @router.delete("/sessions/{wa_phone}")
 def delete_dialog_session(wa_phone: str):
     """Mulai percakapan baru (hapus sesi). Berguna saat demo/uji."""
+    wa_phone = notify.normalize_wa(wa_phone)
     if not dialog.reset_session(wa_phone):
         raise HTTPException(404, "Sesi tidak ditemukan")
     return {"status": "reset", "wa_phone": wa_phone}
@@ -285,7 +288,9 @@ def create_order(payload: CreateOrderBody):
     """
     try:
         doc = create_order_document(
-            customer_wa=payload.customer_wa,
+            # Normalisasi: order lempar-manual juga bisa menerima nomor kotor
+            # (mis. ditempel dari JID `628xxx:69`) — bug 6 Des 2026.
+            customer_wa=notify.normalize_wa(payload.customer_wa),
             customer_name=payload.customer_name,
             lines=payload.lines,
             lead_days=payload.lead_days,
