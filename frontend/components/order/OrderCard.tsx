@@ -1,8 +1,9 @@
 "use client";
 
-import { Calendar, Check, Clock, Eye, ImageOff, MessageCircle, X } from "lucide-react";
+import { Calendar, Check, Clock, Eye, FileText, ImageOff, MessageCircle, X } from "lucide-react";
 import type { Order } from "@/lib/types";
 import { formatRupiah, formatTanggal } from "@/lib/format";
+import { productImageFor } from "@/lib/products";
 import StatusBadge, { PaymentBadge } from "@/components/ui/StatusBadge";
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
   onSudahMasuk: (id: string) => void;
   onBelumMasuk: (id: string) => void;
   onSelesai: (id: string) => void;
+  onNota: (order: Order) => void;
 }
 
 export default function OrderCard({
@@ -23,6 +25,7 @@ export default function OrderCard({
   onSudahMasuk,
   onBelumMasuk,
   onSelesai,
+  onNota,
 }: Props) {
   const totalQty = order.items.reduce((s, it) => s + it.qty, 0);
 
@@ -68,9 +71,13 @@ export default function OrderCard({
         {order.items.map((item, i) => (
           <div key={i} className="flex items-center gap-3">
             {item.hasDesign ? (
-              // Placeholder thumbnail (foto desain diisi backend/media nanti)
-              <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-lg border border-line-strong bg-maroon-soft">
-                <ImageOff className="h-[18px] w-[18px] text-maroon-muted" strokeWidth={1.75} />
+              <div className="h-[52px] w-[52px] shrink-0 overflow-hidden rounded-lg border border-line-strong">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={productImageFor(item.product) ?? "/products/kaos.svg"}
+                  alt={item.product}
+                  className="h-full w-full object-cover"
+                />
               </div>
             ) : (
               <div className="flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-line-strong bg-surface-muted">
@@ -152,6 +159,14 @@ export default function OrderCard({
               Belum Masuk
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => onNota(order)}
+            className="mt-2 flex h-7 w-full items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface text-[10px] font-semibold text-maroon hover:bg-maroon-soft"
+          >
+            <FileText className="h-3 w-3" strokeWidth={1.75} />
+            Lihat Nota & QRIS
+          </button>
         </div>
       )}
 

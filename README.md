@@ -378,7 +378,7 @@ AI-innovation/
 │   ├── workflow-waha-backend.json   # Workflow siap impor
 │   └── README-WORKFLOW.md
 ├── frontend/                  # Web Admin Next.js (App Router + Tailwind v4)
-│   ├── app/admin/             # Dashboard, Orderan (incl. pesanan masuk/unread), Produk, Pelanggan, Nota
+│   ├── app/admin/             # Dashboard, Orderan (incl. pesanan masuk/unread), Produk, Pelanggan
 │   ├── components/            # Sidebar, TopbarPill, OrderCard, Modal, badge, dsb.
 │   └── lib/                   # Design tokens, formatter, data contoh (mock)
 ├── seed/

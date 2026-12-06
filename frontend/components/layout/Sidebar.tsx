@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowUpRight,
-  Heart,
   LayoutDashboard,
   Package,
   Shirt,
@@ -85,17 +83,8 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* Isi bawah */}
       <div>
-        <div className="rounded-[14px] bg-canvas p-4">
-          <div className="flex items-center justify-between">
-            <Heart className="h-4 w-4 text-maroon-muted" strokeWidth={1.75} />
-            <ArrowUpRight className="h-3.5 w-3.5 text-maroon-muted" strokeWidth={2} />
-          </div>
-          <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
-            Dibuat dengan sepenuh hati.
-          </p>
-        </div>
-        <p className="mt-4 text-center text-[11px] text-ink-caption">
-          © 2024 Elnoss Printing Studio
+        <p className="text-center text-[11px] text-ink-caption">
+          © 2026 Sablonku Printing Studio
         </p>
       </div>
     </div>

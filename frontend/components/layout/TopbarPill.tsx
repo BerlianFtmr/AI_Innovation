@@ -4,11 +4,9 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 
 const LABELS: Array<{ prefix: string; label: string }> = [
-  { prefix: "/admin/pesanan-masuk", label: "Orderan" },
   { prefix: "/admin/orderan", label: "Orderan" },
   { prefix: "/admin/produk", label: "Produk" },
   { prefix: "/admin/pelanggan", label: "Pelanggan" },
-  { prefix: "/admin/nota", label: "Nota / Invoice" },
   { prefix: "/admin", label: "Dashboard" },
 ];
 
@@ -36,11 +34,11 @@ export default function TopbarPill({ onMenu }: { onMenu?: () => void }) {
 
       <div className="flex items-center gap-3">
         <div className="text-right leading-tight">
-          <p className="text-[13px] font-semibold text-ink">Admin Elnoss</p>
+          <p className="text-[13px] font-semibold text-ink">Admin Demo</p>
           <p className="text-[11px] text-ink-muted">Owner</p>
         </div>
         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-maroon-soft text-xs font-semibold text-maroon">
-          AE
+          AD
         </div>
       </div>
     </header>

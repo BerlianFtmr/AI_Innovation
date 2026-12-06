@@ -43,7 +43,11 @@ export default function RejectModal({
         </button>
         <button
           type="button"
-          onClick={() => order && reason.trim() && onConfirm(order, reason.trim())}
+          onClick={() => {
+            if (!order || !reason.trim()) return;
+            onConfirm(order, reason.trim());
+            onClose();
+          }}
           disabled={!reason.trim()}
           className="h-[38px] rounded-[10px] bg-danger px-4 text-xs font-semibold text-white hover:bg-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-40"
         >

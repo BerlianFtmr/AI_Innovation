@@ -21,9 +21,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Elnoss Admin — UMKM Printing Studio",
+  title: "Sablonku Admin — UMKM Printing Studio (Demo)",
   description:
-    "Dashboard admin Elnoss Printing Studio — asisten pesanan WhatsApp untuk UMKM sablon (Jogja AI Innovation Sprint 2026).",
+    "Dashboard admin UMKM sablon (demo) — asisten pesanan WhatsApp, Jogja AI Innovation Sprint 2026. Semua data bersifat dummy.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -6,8 +6,11 @@ import PageHeader from "@/components/ui/PageHeader";
 import OrderCard from "@/components/order/OrderCard";
 import OrderDetailModal from "@/components/order/OrderDetailModal";
 import RejectModal from "@/components/order/RejectModal";
-import { ORDERS } from "@/lib/mock/data";
+import NotaPreviewModal from "@/components/nota/NotaPreviewModal";
+import { ORDERS, PRODUCTS } from "@/lib/mock/data";
 import type { Order, OrderStatus } from "@/lib/types";
+import { hitungEstimasi } from "@/lib/estimasi";
+import { formatTanggal } from "@/lib/format";
 
 type Tab = "semua" | OrderStatus;
 
@@ -27,6 +30,7 @@ export default function OrderanPage() {
 
   const [detail, setDetail] = useState<Order | null>(null);
   const [rejecting, setRejecting] = useState<Order | null>(null);
+  const [nota, setNota] = useState<Order | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,8 +72,16 @@ export default function OrderanPage() {
     setDetail(o);
   };
   const acc = (id: string) => {
-    patch(id, { status: "accepted", paymentStatus: "unconfirmed", isSeen: true });
-    setToast(`${id} disetujui — nota PDF + QRIS lunas dikirim ke pelanggan via bot.`);
+    // FR-07 (demo): estimasi selesai dihitung saat ACC — kapasitas harian + antrean pesanan aktif.
+    // Di produksi: backend yang menghitung (PATCH /api/orders/{order_no}/status) dengan rumus sama (lib/estimasi.ts).
+    const target = orders.find((o) => o.id === id);
+    const estimate = target ? hitungEstimasi(target, orders, PRODUCTS) : null;
+    patch(id, { status: "accepted", paymentStatus: "unconfirmed", isSeen: true, estimate });
+    setToast(
+      estimate
+        ? `${id} disetujui — estimasi selesai ${formatTanggal(estimate)}; nota PDF + QRIS lunas dikirim ke pelanggan via bot.`
+        : `${id} disetujui — nota PDF + QRIS lunas dikirim ke pelanggan via bot.`,
+    );
   };
 
   const reject = (order: Order, reason: string) => {
@@ -158,6 +170,7 @@ export default function OrderanPage() {
             onSudahMasuk={sudahMasuk}
             onBelumMasuk={belumMasuk}
             onSelesai={selesai}
+            onNota={setNota}
           />
         ))}
         {filtered.length === 0 && (
@@ -176,7 +189,14 @@ export default function OrderanPage() {
           setDetail(null);
           setRejecting(o);
         }}
+        onLihatNota={(o) => {
+          setDetail(null);
+          setNota(o);
+        }}
       />
+
+      {/* Modal nota + QRIS */}
+      <NotaPreviewModal order={nota} onClose={() => setNota(null)} />
 
       {/* Modal alasan REJECT (dipakai bersama dengan Pesanan Masuk) */}
       <RejectModal
