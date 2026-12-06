@@ -158,6 +158,10 @@ class Order(BaseModel):
     currency: str = "IDR"
     design_files: List[DesignFile] = Field(default_factory=list)  # media[] (opsional)
     design_notes: str = ""
+    # True = order dibuat bot tanpa file desain karena pelanggan EKSPLISIT minta
+    # menyusul ("desainnya menyusul") — produksi menunggu file (blueprint §0.2).
+    # Jalur manual POST /api/orders selalu False (bebas tanpa desain).
+    design_deferred: bool = False
     reject_reason: Optional[str] = None       # alasan REJECT (FR-10.3, tampil di dashboard)
     target_deadline: Optional[str] = None
     estimated_finish: Optional[str] = None    # estimasi selesai (FR-07)
@@ -186,6 +190,9 @@ class SessionParams(BaseModel):
     print_type: Optional[str] = None
     deadline: Optional[str] = None  # YYYY-MM-DD
     design_notes: Optional[str] = None  # keterangan desain (opsional, FR-04.1)
+    # True = pelanggan eksplisit minta kirim desain menyusul (sticky; hanya file
+    # yang benar-benar masuk yang meng-clear — lihat dialog.attach_design).
+    design_deferred: bool = False
 
 
 class ChatSession(BaseModel):

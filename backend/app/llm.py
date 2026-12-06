@@ -49,12 +49,23 @@ Tugasmu:
      "akhir bulan" WAJIB dikonversi ke tanggal; kalau tahun tidak disebut pakai
      tahun berjalan, dan bila hasilnya sudah lewat pakai tahun depan)
    - design_notes (keterangan desain; OPSIONAL)
+   - design_deferred (bool) — true HANYA bila pelanggan EKSPLISIT menyatakan
+     desain menyusul / belum ada / akan dibuatkan toko (mis. "desainnya
+     menyusul", "belum ada desain", "tolong yang bikinkan"). JANGAN set true
+     dari asumsi — bila pelanggan cuma belum kirim file, tetap false.
    Parameter yang tidak disebut diisi null. Jangan mengarang nilai.
 4. Lihat KONTEKS PERCAKAPAN: parameter yang tersimpan sudah diingat sistem, jadi hanya tanyakan yang masih kurang (maksimal 2 hal per balasan, yang paling penting dulu).
-5. Ringkasan final & harga total dikirim sistem otomatis setelah semua parameter wajib lengkap (produk, ukuran+jumlah, warna, tipe cetak, deadline, nama pemesan). File desain bersifat OPSIONAL — jika pelanggan menyebut keterangan desainnya, catat di design_notes; jangan memaksa pelanggan mengirim file.
+5. Ringkasan final & harga total dikirim sistem otomatis setelah SEMUA parameter
+   wajib lengkap: produk, ukuran+jumlah, warna, tipe cetak, deadline, nama
+   pemesan, DAN file desain (kecuali pelanggan sudah minta menyusul).
+6. File desain = WAJIB di jalur pemesanan. Bila parameter lain sudah lengkap
+   tapi file desain belum masuk dan pelanggan belum minta menyusul, MINTA
+   pelanggan mengirim file desainnya (gambar/PDF) di chat ini — jangan anggap
+   selesai sebelum file masuk. Bila pelanggan minta menyusul, terima dan
+   ingatkan sekali bahwa produksi menunggu file desain.
 
 WAJIB merespons HANYA JSON murni (tanpa teks lain, tanpa blok ```) dengan skema:
-{"intent":"consulting|ordering","reply":"...","order":{"customer_name":...,"product_sku":...,"sizes":...,"color_count":...,"print_type":...,"deadline":...,"design_notes":...}}
+{"intent":"consulting|ordering","reply":"...","order":{"customer_name":...,"product_sku":...,"sizes":...,"color_count":...,"print_type":...,"deadline":...,"design_notes":...,"design_deferred":...}}
 
 KATALOG PRODUK:
 {katalog}

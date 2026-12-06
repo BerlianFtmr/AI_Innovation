@@ -86,6 +86,7 @@ def create_order_document(
     customer_name: str = "",
     design_files: Optional[List[DesignFile]] = None,
     design_notes: str = "",
+    design_deferred: bool = False,
     target_deadline: Optional[str] = None,
     start_status: str = "new",
 ) -> dict:
@@ -124,6 +125,7 @@ def create_order_document(
         total_amount=quote_out.total,
         design_files=design_files or [],
         design_notes=design_notes,
+        design_deferred=design_deferred,
         target_deadline=target_deadline,
         estimated_finish=estimate["estimated_finish"],
         deadline_feasible=estimate["deadline_feasible"],

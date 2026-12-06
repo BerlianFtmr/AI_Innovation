@@ -477,12 +477,27 @@ def validate_order_design(order_no: str, design_index: int, body: DesignValidati
     if design_index < 0 or design_index >= len(files):
         raise HTTPException(404, f"File desain index {design_index} tidak ditemukan")
 
+    prev_status = files[design_index].get("status")
     files[design_index]["status"] = body.status
     files[design_index]["note"] = body.note
     col.update_one(
         {"order_no": order_no},
         {"$set": {"design_files": files, "updated_at": datetime.utcnow()}},
     )
+
+    # Desain ditolak → bot WA minta pelanggan kirim ulang (blueprint desain §0.6,
+    # best-effort). Kirim HANYA saat transisi ke rejected (reject ulang tidak
+    # dobel-kirim); kegagalan kirim tidak menggagalkan PATCH ini.
+    if body.status == "rejected" and prev_status != "rejected":
+        fname = files[design_index].get("filename") or f"#{design_index + 1}"
+        note = (body.note or "").strip()
+        alasan = f" Alasan: {note}." if note else ""
+        notify.send_text(
+            doc.get("customer_wa") or "",
+            f"Desain *{fname}* ditolak admin.{alasan} "
+            "Mohon kirim ulang file desain yang direvisi di chat ini ya 🙏",
+        )
+
     return _serialize(col.find_one({"order_no": order_no}))
 
 

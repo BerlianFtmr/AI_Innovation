@@ -7,7 +7,9 @@ State machine sesi:
 
 Aturan yang ditegakkan di sini (bukan digantungkan ke LLM), sesuai PRD/SRS:
   - Parameter wajib: produk, ukuran+jumlah, jumlah warna, tipe cetak, deadline
-    (FR-04/FR-05). File desain bersifat OPSIONAL (FR-12).
+    (FR-04/FR-05). File desain juga WAJIB di jalur bot — KECUALI pelanggan
+    eksplisit minta menyusul (flag `design_deferred`, blueprint desain §0.2).
+    Jalur admin manual tidak terpengaruh (bebas tanpa desain).
   - Order final dibuat sistem (status `new`, is_seen=False) begitu parameter
     lengkap — dengan estimasi selesai dari kapasitas + antrean (FR-07).
   - Harga/ringkasan final dibangun sistem dari pricing engine, bukan teks LLM.
@@ -25,7 +27,8 @@ from app.llm import process_message
 from app.models import DesignFile, QuoteLineIn, SessionParams
 from app.orders import create_order_document, load_products
 
-# Parameter wajib sebelum order bisa dibuat (FR-04.1). Desain = opsional.
+# Parameter wajib sebelum order bisa dibuat (FR-04.1). File desain juga wajib
+# di jalur bot (kecuali eksplisit "menyusul") — lihat _missing().
 REQUIRED_PARAMS = ("product_sku", "sizes", "color_count", "print_type", "deadline", "customer_name")
 
 PARAM_LABELS = {
@@ -35,11 +38,12 @@ PARAM_LABELS = {
     "color_count": "jumlah warna cetak",
     "print_type": "tipe cetak (rubber/dtg/bordir)",
     "deadline": "tanggal target selesai",
+    "file_desain": "file desain (gambar/PDF dikirim di chat ini)",
 }
 
 DESIGN_NOTE = (
-    "(Kalau ada file desain, bisa dikirim kapan saja di chat ini — "
-    "opsional, tidak wajib.)"
+    "(File desain WAJIB dikirim di chat ini agar pesanan bisa diproses — "
+    "kalau belum siap, katakan 'desainnya menyusul' supaya pesanan tetap tercatat.)"
 )
 
 
@@ -79,7 +83,13 @@ def _save_session(doc: dict) -> None:
 # ---------------------------------------------------------------
 # Parameter helpers
 # ---------------------------------------------------------------
-def _missing(params: SessionParams) -> List[str]:
+def _missing(params: SessionParams, design_files: Optional[list] = None) -> List[str]:
+    """Parameter wajib yang belum terkumpul.
+
+    `design_files` = daftar file desain di LEVEL SESI (bukan params). File
+    desain wajib di jalur bot — kecuali pelanggan eksplisit minta menyusul
+    (`params.design_deferred` True; hanya file masuk yang meng-clear, §0.2).
+    """
     missing = []
     if not params.customer_name:
         missing.append("customer_name")
@@ -93,6 +103,8 @@ def _missing(params: SessionParams) -> List[str]:
         missing.append("print_type")
     if not params.deadline:
         missing.append("deadline")
+    if not design_files and params.design_deferred is not True:
+        missing.append("file_desain")
     return missing
 
 
@@ -142,6 +154,12 @@ def _merge(params: SessionParams, extracted: dict) -> SessionParams:
     dn = extracted.get("design_notes")
     if isinstance(dn, str) and dn.strip() not in ("", "null", "none"):
         params.design_notes = dn.strip()
+
+    # design_deferred STICKY: hanya bisa ter-set True (dari pernyataan eksplisit
+    # pelanggan); False dari LLM TIDAK menghapus True. Satu-satunya yang
+    # meng-clear = file desain benar-benar masuk (attach_design).
+    if extracted.get("design_deferred") is True:
+        params.design_deferred = True
 
     return params
 
@@ -202,6 +220,14 @@ def _summary_reply(order_doc: dict) -> str:
             f"{it['color_count']} warna, {sizes}) — {_rupiah(it['line_total'])}"
         )
     lines.append(f"Total: *{_rupiah(order_doc['total_amount'])}*")
+    # Status desain level order (blueprint desain §1)
+    n_files = len(order_doc.get("design_files") or [])
+    if n_files:
+        lines.append(f"Desain: {n_files} file diterima ✅")
+    elif order_doc.get("design_deferred"):
+        lines.append(
+            "Desain: belum diterima (menyusul) — produksi menunggu file desain Anda"
+        )
     if order_doc.get("target_deadline"):
         lines.append(f"Target selesai: {order_doc['target_deadline']}")
     if order_doc.get("estimated_finish"):
@@ -219,13 +245,27 @@ def _summary_reply(order_doc: dict) -> str:
     return "\n".join(lines)
 
 
-def _context_text(state: str, params: SessionParams, missing: List[str], last_order_no: Optional[str]) -> str:
+def _context_text(
+    state: str,
+    params: SessionParams,
+    missing: List[str],
+    last_order_no: Optional[str],
+    n_design_files: int = 0,
+) -> str:
     """Konteks sesi untuk system prompt LLM."""
+    # Status desain sesi agar bot tidak menanya ulang bila file sudah masuk,
+    # dan tahu bila pelanggan sudah minta menyusul (blueprint desain §1).
+    if n_design_files > 0:
+        desain = f"{n_design_files} file desain sudah diterima di sesi ini"
+    elif params.design_deferred:
+        desain = "pelanggan eksplisit minta desain MENYUSUL (belum ada file)"
+    else:
+        desain = "belum ada file desain"
     return json.dumps(
         {
             "state": state,
             "parameter_tersimpan": params.model_dump(),
-            "desain_sudah_diterima": bool(last_order_no),  # info saja — desain opsional
+            "status_desain": desain,
             "parameter_masih_kurang": [PARAM_LABELS.get(m, m) for m in missing],
             "order_terakhir": last_order_no,
         },
@@ -247,7 +287,7 @@ def _try_finalize(session: dict) -> Optional[dict]:
 
     params = SessionParams(**session.get("params", {}))
     design_files = [DesignFile(**d) for d in session.get("design_files", [])]
-    if _missing(params):
+    if _missing(params, session.get("design_files")):
         return None
 
     order_doc = create_order_document(
@@ -262,8 +302,9 @@ def _try_finalize(session: dict) -> Optional[dict]:
             )
         ],
         lead_days=_lead_days(params.deadline),
-        design_files=design_files,  # opsional (FR-12)
+        design_files=design_files,
         design_notes=params.design_notes or "",
+        design_deferred=params.design_deferred,  # True = menyusul (eksplisit)
         target_deadline=params.deadline,
         start_status="new",
     )
@@ -285,12 +326,13 @@ def handle_message(text: str, wa_phone: Optional[str]) -> dict:
 
     session = get_session(wa_phone) or _new_session(wa_phone)
     params = SessionParams(**session.get("params", {}))
-    pre_missing = _missing(params)
+    pre_missing = _missing(params, session.get("design_files"))
 
     result = process_message(
         text,
         context=_context_text(
-            session["state"], params, pre_missing, session.get("last_order_no")
+            session["state"], params, pre_missing, session.get("last_order_no"),
+            n_design_files=len(session.get("design_files") or []),
         ),
     )
     intent = result.get("intent")
@@ -321,7 +363,7 @@ def handle_message(text: str, wa_phone: Optional[str]) -> dict:
             )
 
         session["params"] = params.model_dump()
-        missing = _missing(params)
+        missing = _missing(params, session.get("design_files"))
 
         if intent == "ordering" and session["state"] == "idle":
             session["state"] = "drafting"  # param mulai terkumpul
@@ -343,14 +385,23 @@ def handle_message(text: str, wa_phone: Optional[str]) -> dict:
 
 
 # ---------------------------------------------------------------
-# File desain masuk (media dari WAHA via n8n) — OPSIONAL (FR-12)
+# File desain masuk (media dari WAHA via n8n) — WAJIB di jalur bot,
+# kecuali eksplisit menyusul (blueprint desain §0.1–0.2)
 # ---------------------------------------------------------------
 def attach_design(wa_phone: str, design: DesignFile) -> dict:
-    """Simpan file desain ke sesi; finalisasi order bila parameter sudah lengkap."""
+    """Simpan file desain ke sesi; finalisasi order bila parameter sudah lengkap.
+
+    File yang benar-benar masuk adalah SATU-SATUNYA yang meng-clear
+    `design_deferred` (bukan pesan LLM, bukan pesan biasa — blueprint §1).
+    """
     session = get_session(wa_phone) or _new_session(wa_phone)
     session.setdefault("design_files", []).append(design.model_dump())
 
     params = SessionParams(**session.get("params", {}))
+    if params.design_deferred:  # file masuk → flag menyusul jelas sudah tidak relevan
+        params.design_deferred = False
+        session["params"] = params.model_dump()
+
     order_doc = _try_finalize(session)
 
     # Sesi sudah final (order dibuat) → desain tambahan ikutkan ke order.
@@ -358,10 +409,11 @@ def attach_design(wa_phone: str, design: DesignFile) -> dict:
         get_collection("orders").update_one(
             {"order_no": session["last_order_no"]},
             {"$push": {"design_files": design.model_dump()},
-             "$set": {"updated_at": datetime.utcnow()}},
+             "$set": {"updated_at": datetime.utcnow(),
+                      "design_deferred": False}},  # file menyusul sudah datang
         )
 
-    missing = _missing(params)
+    missing = _missing(params, session.get("design_files"))
     if order_doc:
         reply = _summary_reply(order_doc)
     elif missing:
