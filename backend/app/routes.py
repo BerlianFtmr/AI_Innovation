@@ -485,18 +485,28 @@ def validate_order_design(order_no: str, design_index: int, body: DesignValidati
         {"$set": {"design_files": files, "updated_at": datetime.utcnow()}},
     )
 
-    # Desain ditolak → bot WA minta pelanggan kirim ulang (blueprint desain §0.6,
-    # best-effort). Kirim HANYA saat transisi ke rejected (reject ulang tidak
-    # dobel-kirim); kegagalan kirim tidak menggagalkan PATCH ini.
-    if body.status == "rejected" and prev_status != "rejected":
+    # Notifikasi WA ke pelanggan (best-effort — blueprint desain §0.6 + permintaan
+    # user 6 Des: approve juga dinotifikasikan). Kirim HANYA saat transisi status
+    # (mis. pending → rejected/approved) — validasi ulang dengan status sama
+    # tidak dobel-kirim. Kegagalan kirim tidak menggagalkan PATCH ini.
+    if body.status != prev_status:
         fname = files[design_index].get("filename") or f"#{design_index + 1}"
-        note = (body.note or "").strip()
-        alasan = f" Alasan: {note}." if note else ""
-        notify.send_text(
-            doc.get("customer_wa") or "",
-            f"Desain *{fname}* ditolak admin.{alasan} "
-            "Mohon kirim ulang file desain yang direvisi di chat ini ya 🙏",
-        )
+        if body.status == "rejected":
+            note = (body.note or "").strip()
+            alasan = f" Alasan: {note}." if note else ""
+            teks = (
+                f"Desain *{fname}* ditolak admin.{alasan} "
+                "Mohon kirim ulang file desain yang direvisi di chat ini ya 🙏"
+            )
+        elif body.status == "approved":
+            teks = (
+                f"Kabar baik! Desain *{fname}* sudah disetujui admin ✅ "
+                "Pesanan kamu akan segera kami proses ya — terima kasih! 🙏"
+            )
+        else:
+            teks = None
+        if teks:
+            notify.send_text(doc.get("customer_wa") or "", teks)
 
     return _serialize(col.find_one({"order_no": order_no}))
 
