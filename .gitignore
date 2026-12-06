@@ -49,6 +49,11 @@ yarn-error.log*
 pnpm-debug.log*
 .vercel/
 
+# ---------- Nested repo FE (repo terpisah) ----------
+# Kode FE live di repo sendiri: BerlianFtmr/fe_AI-Innovator (dulu: IlmaNurFadilaa).
+# Folder di disk tetap dibutuhkan docker-compose (build context ./fe_AI-Innovator).
+fe_AI-Innovator/
+
 # ---------- Docker ----------
 docker-compose.override.yml
 *.pid
